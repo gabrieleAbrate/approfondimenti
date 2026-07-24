@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>La funzione colorata · Approfondimenti</title>
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 3,
+        "titolo": "La funzione colorata",
+        "sottotitolo": "async/await come scelta di runtime, non come sintassi da copiare",
+        "area": "linguaggi",
+        "tag": ["concorrenza", "runtime", "python", "rust", "java"],
+        "data": "2026-07-24",
+        "minuti": 22,
+        "sommario": "Perché in Python, JavaScript e Rust una funzione async infetta tutto ciò che la chiama, mentre in Go e in Java no. Stackless contro stackful, la chiamata bloccante che ferma l'event loop, la cancellazione come problema di progetto e la concorrenza strutturata come risposta."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Matrice del contagio: chi può chiamare chi, fra funzioni sincrone
+         e asincrone. Quattro celle, una sola davvero interessante. */
+      .matrice {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr;
+        gap: 2px;
+        margin: var(--s5) 0;
+        font-family: var(--sans);
+        font-size: 15px;
+      }
+      .matrice > div {
+        padding: var(--s2);
+        background: var(--fondo-2);
+        border-radius: 3px;
+      }
+      .matrice .intestazione {
+        background: transparent;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--testo-tenue);
+        align-self: end;
+      }
+      .matrice .lato {
+        background: transparent;
+        font-family: var(--mono);
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--accento);
+        align-self: center;
+        text-align: right;
+        padding-right: var(--s2);
+      }
+      .matrice .ok {
+        background: var(--conferma-tenue);
+      }
+      .matrice .no {
+        background: var(--attenzione-tenue);
+      }
+      .matrice .verdetto {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 3px;
+      }
+      .matrice .ok .verdetto {
+        color: var(--conferma);
+      }
+      .matrice .no .verdetto {
+        color: var(--attenzione);
+      }
+      .matrice .dettaglio {
+        display: block;
+        font-size: 14px;
+        color: var(--testo-tenue);
+        line-height: 1.45;
+      }
+
+      @media (max-width: 620px) {
+        .matrice {
+          grid-template-columns: 1fr;
+        }
+        .matrice .intestazione {
+          display: none;
+        }
+        .matrice .lato {
+          text-align: left;
+          padding: var(--s2) 0 0;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Linguaggi ·
+          <span class="numero">Lezione 03</span>
+        </p>
+
+        <h1>La funzione colorata</h1>
+
+        <p class="sottotitolo">
+          async/await come scelta di runtime, non come sintassi da copiare
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-24">24 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>22 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">concorrenza</span>
+          <span class="tag">runtime</span>
+          <span class="tag">python</span>
+          <span class="tag">rust</span>
+          <span class="tag">java</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          C'è un momento, nella vita di chi impara async/await, in cui si mette
+          <code>await</code> davanti a una chiamata e il compilatore risponde
+          che no, questa funzione non è <code>async</code>. Allora la si marca
+          <code>async</code>, e il problema si sposta di un livello: ora è il
+          suo chiamante a non esserlo. E poi il chiamante del chiamante. Alla
+          fine metà del programma ha cambiato colore per una singola richiesta
+          HTTP.
+        </p>
+        <p>
+          Non è un difetto di quel linguaggio: è il prezzo di una decisione
+          precisa su <em>chi possiede lo stack di chiamata</em>. Go e Java hanno
+          pagato quel prezzo altrove, e infatti non hanno il problema — ma hanno
+          preso altri debiti. Questa lezione smonta la scelta: da dove nasce,
+          cosa costa davvero, e perché due modelli che risolvono lo stesso
+          problema convivono da vent'anni senza che nessuno dei due abbia vinto.
+        </p>
+      </div>
+
+      <!-- ================= CORPO ================= -->
+      <main class="corpo">
+        <h2>
+          Perché <code>async</code> risale la catena delle chiamate e non si
+          ferma più
+        </h2>
+
+        <p>
+          Una funzione normale, quando la chiami, ti restituisce il suo
+          risultato. Una funzione <code>async</code> ti restituisce
+          <strong>una promessa di risultato</strong>: un oggetto —
+          <code>Promise</code>, <code>Future</code>, <code>Task</code>,
+          <code>coroutine</code>, il nome cambia — che vale «più tardi ti dico
+          com'è andata». Per trasformare quella promessa nel valore vero devi
+          <code>await</code>-arla, e <code>await</code> puoi scriverlo soltanto
+          dentro una funzione che sia a sua volta <code>async</code>.
+        </p>
+
+        <p>
+          Ecco il contagio. Non è una regola arbitraria di sintassi: è la
+          conseguenza diretta del fatto che <code>await</code> significa
+          «sospendimi qui e restituisci il controllo a chi mi ha schedulato», e
+          una funzione ordinaria non ha alcun modo di sospendersi a metà.
+        </p>
+
+        <div class="matrice">
+          <div class="intestazione"></div>
+          <div class="intestazione">chiama una funzione sincrona</div>
+          <div class="intestazione">chiama una funzione async</div>
+
+          <div class="lato">def</div>
+          <div class="ok">
+            <span class="verdetto">Sì</span>
+            <span class="dettaglio"
+              >Il caso normale: si aspetta il ritorno.</span
+            >
+          </div>
+          <div class="no">
+            <span class="verdetto">No</span>
+            <span class="dettaglio"
+              >Ottieni l'oggetto-promessa, non il valore. Per aspettarlo
+              dovresti sospenderti, e non puoi.</span
+            >
+          </div>
+
+          <div class="lato">async def</div>
+          <div class="ok">
+            <span class="verdetto">Sì</span>
+            <span class="dettaglio"
+              >Ma se quella funzione blocca, blocca tutto (§4).</span
+            >
+          </div>
+          <div class="ok">
+            <span class="verdetto">Sì</span>
+            <span class="dettaglio"
+              >Con <code>await</code>. Il caso per cui esiste.</span
+            >
+          </div>
+        </div>
+
+        <p>
+          Tre celle su quattro funzionano, ma la quarta è quella che decide
+          l'architettura del programma. Il risultato è che il colore di una
+          funzione non è una sua proprietà interna: è determinato dalla
+          <em>più profonda</em> delle funzioni che chiama. Basta una libreria
+          asincrona in fondo alla catena per ridipingere tutto quello che c'è
+          sopra.
+        </p>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Il nome viene da un articolo del 2015 di Bob Nystrom,
+            <em>What Color is Your Function?</em>, scritto mentre lavorava a
+            Dart. La sua metafora: immagina un linguaggio in cui ogni funzione è
+            rossa o blu, le rosse possono chiamare le blu ma non viceversa, e la
+            libreria standard esiste in due copie. L'articolo era una satira —
+            ed è diventato il termine tecnico con cui il settore descrive il
+            fenomeno, il che dice qualcosa su quanto fosse azzeccata.
+          </p>
+        </aside>
+
+        <div class="esempio">
+          <p>
+            Il caso più doloroso è quello dei <em>callback</em> altrui. Passi
+            una funzione a <code>sorted(chiavi, key=…)</code> o a
+            <code>Array.prototype.map</code>, e dentro ti serve una query al
+            database. Non puoi: quelle API sono sincrone, chiamano il tuo
+            callback e ne vogliono <em>subito</em> il valore. La soluzione è
+            sempre la stessa e sempre brutta — precaricare tutto prima con un
+            <code>await</code>, poi ordinare su dati già in memoria. Il colore
+            non ti ha solo cambiato le firme: ti ha cambiato l'algoritmo.
+          </p>
+        </div>
+
+        <h2>Chi possiede lo stack: la vera differenza fra le due famiglie</h2>
+
+        <p>
+          Quando una funzione si sospende in mezzo al proprio lavoro, qualcuno
+          deve ricordarsi a che punto era: quali variabili locali erano vive, a
+          quale riga riprendere. Quel «qualcuno» è lo stack di chiamata, e le
+          due famiglie di soluzioni si distinguono per
+          <strong>chi lo possiede</strong>.
+        </p>
+
+        <p>
+          Nel modello <dfn>stackless</dfn> — JavaScript, Python, Rust, C#,
+          Kotlin — non c'è nessuno stack da conservare, perché il compilatore
+          <em>riscrive la funzione</em>. Una <code>async fn</code> diventa una
+          struttura dati: un enum con uno stato per ogni punto di sospensione,
+          più i campi che tengono le variabili locali che devono sopravvivere
+          all'<code>await</code>. Sospendersi significa scrivere un numero in
+          quella struttura e fare <code>return</code>. Riprendere significa
+          chiamare di nuovo un metodo che fa uno <code>switch</code> sullo
+          stato.
+        </p>
+
+        <p>
+          Nel modello <dfn>stackful</dfn> — Go, Java 21+, Erlang, le
+          <em>green thread</em> in generale — la funzione resta quella che è, ma
+          le si dà uno stack tutto suo, piccolo e ricollocabile, gestito dal
+          runtime del linguaggio invece che dal sistema operativo. Sospendersi
+          significa parcheggiare quello stack e montarne un altro sul thread di
+          sistema che stava eseguendo.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 640 250"
+            width="640"
+            height="250"
+            role="img"
+            aria-label="Confronto fra il modello stackless, in cui il compilatore trasforma la funzione in una macchina a stati sull'heap, e il modello stackful, in cui ogni task ha uno stack proprio montato su un thread di sistema"
+          >
+            <g font-family="Inter, sans-serif">
+              <!-- ===== pannello sinistro: stackless ===== -->
+              <text
+                x="14"
+                y="20"
+                font-size="13"
+                font-weight="700"
+                fill="#1B4D6B"
+              >
+                STACKLESS · il compilatore riscrive
+              </text>
+
+              <rect
+                x="14"
+                y="34"
+                width="126"
+                height="86"
+                rx="4"
+                fill="#F4F3EF"
+                stroke="#E2DFD8"
+              />
+              <text
+                x="24"
+                y="53"
+                font-size="11.5"
+                font-family="JetBrains Mono, monospace"
+                fill="#1C1B19"
+              >
+                async fn leggi()
+              </text>
+              <text x="24" y="72" font-size="11" fill="#6B6862">
+                let a = ...;
+              </text>
+              <text x="24" y="89" font-size="11" fill="#A8442A">
+                await sock.recv()
+              </text>
+              <text x="24" y="106" font-size="11" fill="#6B6862">usa(a)</text>
+
+              <path
+                d="M 148 78 l 26 0"
+                stroke="#6B6862"
+                stroke-width="1.5"
+                fill="none"
+              />
+              <path d="M 178 78 l -8 -5 l 0 10 z" fill="#6B6862" />
+
+              <rect
+                x="186"
+                y="34"
+                width="128"
+                height="86"
+                rx="4"
+                fill="#E8F0F4"
+                stroke="#1B4D6B"
+              />
+              <text
+                x="196"
+                y="52"
+                font-size="11.5"
+                font-family="JetBrains Mono, monospace"
+                fill="#1B4D6B"
+              >
+                enum Stato {
+              </text>
+              <text
+                x="204"
+                y="69"
+                font-size="11"
+                font-family="JetBrains Mono, monospace"
+                fill="#1C1B19"
+              >
+                Inizio,
+              </text>
+              <text
+                x="204"
+                y="85"
+                font-size="11"
+                font-family="JetBrains Mono, monospace"
+                fill="#1C1B19"
+              >
+                Attesa { a },
+              </text>
+              <text
+                x="204"
+                y="101"
+                font-size="11"
+                font-family="JetBrains Mono, monospace"
+                fill="#1C1B19"
+              >
+                Finito,
+              </text>
+              <text
+                x="196"
+                y="115"
+                font-size="11.5"
+                font-family="JetBrains Mono, monospace"
+                fill="#1B4D6B"
+              >
+                }
+              </text>
+
+              <text x="186" y="140" font-size="11.5" fill="#6B6862">
+                un oggetto sull'heap,
+              </text>
+              <text x="186" y="156" font-size="11.5" fill="#6B6862">
+                grande quanto serve
+              </text>
+
+              <rect
+                x="14"
+                y="176"
+                width="300"
+                height="52"
+                rx="4"
+                fill="#FCFCFA"
+                stroke="#E2DFD8"
+              />
+              <text
+                x="26"
+                y="197"
+                font-size="12"
+                font-weight="600"
+                fill="#1C1B19"
+              >
+                un solo stack di sistema
+              </text>
+              <text x="26" y="216" font-size="11.5" fill="#6B6862">
+                l'event loop chiama poll() e torna subito
+              </text>
+
+              <!-- divisorio -->
+              <line
+                x1="336"
+                y1="20"
+                x2="336"
+                y2="230"
+                stroke="#E2DFD8"
+                stroke-width="1"
+                stroke-dasharray="4 4"
+              />
+
+              <!-- ===== pannello destro: stackful ===== -->
+              <text
+                x="358"
+                y="20"
+                font-size="13"
+                font-weight="700"
+                fill="#1B4D6B"
+              >
+                STACKFUL · il runtime dà uno stack
+              </text>
+
+              <rect
+                x="358"
+                y="34"
+                width="126"
+                height="86"
+                rx="4"
+                fill="#F4F3EF"
+                stroke="#E2DFD8"
+              />
+              <text
+                x="368"
+                y="53"
+                font-size="11.5"
+                font-family="JetBrains Mono, monospace"
+                fill="#1C1B19"
+              >
+                fun leggi()
+              </text>
+              <text x="368" y="72" font-size="11" fill="#6B6862">
+                val a = ...;
+              </text>
+              <text x="368" y="89" font-size="11" fill="#3E6B4A">
+                sock.read()
+              </text>
+              <text x="368" y="106" font-size="11" fill="#6B6862">usa(a)</text>
+
+              <path
+                d="M 492 78 l 26 0"
+                stroke="#6B6862"
+                stroke-width="1.5"
+                fill="none"
+              />
+              <path d="M 522 78 l -8 -5 l 0 10 z" fill="#6B6862" />
+
+              <text x="530" y="60" font-size="11.5" fill="#6B6862">
+                invariata:
+              </text>
+              <text x="530" y="76" font-size="11.5" fill="#6B6862">
+                nessuna
+              </text>
+              <text x="530" y="92" font-size="11.5" fill="#6B6862">
+                riscrittura
+              </text>
+
+              <!-- stack propri -->
+              <g>
+                <rect
+                  x="358"
+                  y="140"
+                  width="58"
+                  height="88"
+                  rx="3"
+                  fill="#E8F0F4"
+                  stroke="#1B4D6B"
+                />
+                <rect
+                  x="424"
+                  y="140"
+                  width="58"
+                  height="88"
+                  rx="3"
+                  fill="#E8F0F4"
+                  stroke="#1B4D6B"
+                />
+                <rect
+                  x="490"
+                  y="140"
+                  width="58"
+                  height="88"
+                  rx="3"
+                  fill="#E8F0F4"
+                  stroke="#1B4D6B"
+                />
+                <line
+                  x1="358"
+                  y1="168"
+                  x2="416"
+                  y2="168"
+                  stroke="#1B4D6B"
+                  stroke-width="0.8"
+                />
+                <line
+                  x1="358"
+                  y1="196"
+                  x2="416"
+                  y2="196"
+                  stroke="#1B4D6B"
+                  stroke-width="0.8"
+                />
+                <line
+                  x1="424"
+                  y1="168"
+                  x2="482"
+                  y2="168"
+                  stroke="#1B4D6B"
+                  stroke-width="0.8"
+                />
+                <line
+                  x1="490"
+                  y1="168"
+                  x2="548"
+                  y2="168"
+                  stroke="#1B4D6B"
+                  stroke-width="0.8"
+                />
+                <line
+                  x1="490"
+                  y1="196"
+                  x2="548"
+                  y2="196"
+                  stroke="#1B4D6B"
+                  stroke-width="0.8"
+                />
+              </g>
+              <text x="358" y="134" font-size="11.5" fill="#6B6862">
+                uno stack per task, di pochi kB, che cresce
+              </text>
+              <text x="566" y="188" font-size="11.5" fill="#6B6862">…</text>
+            </g>
+          </svg>
+          <figcaption>
+            A sinistra il colore è inevitabile: solo una funzione riscritta sa
+            sospendersi, e la riscrittura è visibile nel tipo di ritorno. A
+            destra non serve nessun colore, perché sospendersi è un'operazione
+            del runtime — che però deve esserci, e deve sapere tutto di ogni
+            stack.
+          </figcaption>
+        </figure>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Rust ha scelto stackless perché non poteva permettersi un
+              runtime</span
+            >
+          </h4>
+          <p>
+            Fino al 2014 Rust <em>aveva</em> le green thread, con stack
+            segmentati e uno scheduler dentro la libreria standard. Furono
+            rimosse prima della 1.0 per una ragione precisa: un linguaggio che
+            vuole sostituire il C deve poter girare senza allocatore, dentro il
+            kernel, dentro un microcontrollore, e deve poter esportare funzioni
+            che il C chiama come se fossero C. Un runtime che possiede gli stack
+            rende tutto questo impossibile. Da lì la scelta di
+            <strong>far pagare l'asincronia solo a chi la usa</strong>: le
+            <code>Future</code> di Rust sono strutture dati inerti, non fanno
+            nulla finché qualcuno non le interroga, e lo scheduler (Tokio, smol,
+            embassy) è una libreria come un'altra. Il colore è il prezzo del
+            biglietto.
+          </p>
+        </aside>
+
+        <div class="codice" data-lang="rust">
+          <pre><code><span class="c">// Questa funzione non "parte" quando la chiami: costruisce un valore.</span>
+<span class="k">async fn</span> <span class="f">saluta</span>(nome: &<span class="t">str</span>) -&gt; <span class="t">String</span> {
+    <span class="k">let</span> t = <span class="f">leggi_titolo</span>(nome).<span class="k">await</span>;
+    <span class="f">format!</span>(<span class="s">"Buongiorno, {t} {nome}"</span>)
+}
+
+<span class="c">// Il compilatore la trasforma, in modo semplificato, in questo:</span>
+<span class="k">enum</span> <span class="t">SalutaFut</span>&lt;<span class="k">'a</span>&gt; {
+    <span class="t">Inizio</span> { nome: &<span class="k">'a</span> <span class="t">str</span> },
+    <span class="c">// nome deve sopravvivere all'await: finisce dentro lo stato</span>
+    <span class="t">Attesa</span> { nome: &<span class="k">'a</span> <span class="t">str</span>, dentro: <span class="t">LeggiTitoloFut</span>&lt;<span class="k">'a</span>&gt; },
+    <span class="t">Finito</span>,
+}
+
+<span class="c">// ...e ogni ripresa è una chiamata a poll() che fa uno switch sullo stato.</span>
+<span class="evid"><span class="k">let</span> f = <span class="f">saluta</span>(<span class="s">"Ada"</span>);  <span class="c">// qui non è successo NIENTE: nessuna I/O, nessun thread</span></span>
+<span class="k">let</span> s = f.<span class="k">await</span>;         <span class="c">// solo ora il futuro viene interrogato ed esegue</span></code></pre>
+          <p class="didascalia">
+            La conseguenza pratica più sorprendente: in Rust una
+            <code>Future</code> non eseguita non fa assolutamente nulla — un
+            <code>async fn</code> chiamato e dimenticato è codice morto, e il
+            compilatore ti avverte. In Python e in JavaScript, invece, una
+            <code>Task</code> creata parte da sola: due filosofie opposte con la
+            stessa sintassi.
+          </p>
+        </div>
+
+        <h2>Go e Java cancellano il colore pagandolo nel runtime</h2>
+
+        <p>
+          In Go scrivi <code>conn.Read(buf)</code> e basta. Sembra bloccante, ed
+          effettivamente <em>quella goroutine</em> è bloccata — ma il runtime la
+          stacca dal thread di sistema e ci monta un'altra goroutine pronta.
+          Nessun colore, nessuna riscrittura, la stessa funzione va bene in
+          entrambi i mondi. Java è arrivato alla stessa soluzione vent'anni dopo
+          con i <em>virtual thread</em>, definitivi in JDK 21: quando un virtual
+          thread si blocca su I/O, la JVM ne <em>smonta</em> lo stack dal thread
+          portante e lo rimonta quando l'I/O è pronto.
+        </p>
+
+        <div class="codice" data-lang="java">
+          <pre><code><span class="c">// Codice bloccante, scritto come si scriveva nel 2004.</span>
+<span class="c">// Diecimila di questi girano su una manciata di thread di sistema.</span>
+<span class="k">try</span> (<span class="k">var</span> exec = <span class="t">Executors</span>.<span class="f">newVirtualThreadPerTaskExecutor</span>()) {
+    <span class="k">for</span> (<span class="k">var</span> id : idUtenti) {
+        exec.<span class="f">submit</span>(() -&gt; {
+            <span class="k">var</span> u = db.<span class="f">caricaUtente</span>(id);   <span class="c">// blocca: JDBC, sincrono</span>
+            <span class="k">var</span> p = http.<span class="f">profilo</span>(u.email()); <span class="c">// blocca: HTTP, sincrono</span>
+            <span class="k">return</span> indice.<span class="f">aggiorna</span>(u, p);
+        });
+    }
+}</code></pre>
+          <p class="didascalia">
+            Nessun <code>await</code>, nessun <code>CompletableFuture</code>,
+            nessuna catena di <code>thenCompose</code>: è la vecchia libreria
+            sincrona che diventa scalabile perché è cambiato ciò che sta sotto.
+          </p>
+        </div>
+
+        <p>
+          Il conto, però, arriva lo stesso — solo su un altro tavolo. Il runtime
+          deve <em>sapere tutto</em> di ogni chiamata bloccante: se una libreria
+          scende sotto il livello del runtime, l'illusione si rompe. È
+          esattamente quello che succede quando una goroutine chiama codice C
+          via cgo (il thread portante resta occupato, il runtime deve crearne
+          uno nuovo), o quando un virtual thread entra in un metodo nativo. E
+          per i primi tre anni di vita dei virtual thread bastava un
+          <code>synchronized</code> tenuto durante un'operazione di I/O per
+          inchiodare — <em>pin</em> — il virtual thread al suo portante,
+          annullando il vantaggio.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Il pinning è stato risolto, ma nel 2024</span>
+          </h4>
+          <p>
+            JEP 491, arrivato in JDK 24, ha permesso ai virtual thread di
+            acquisire e rilasciare i monitor indipendentemente dal thread
+            portante: da lì <code>synchronized</code> non inchioda più nulla, e
+            il consiglio «riscrivi tutti i <code>synchronized</code> in
+            <code>ReentrantLock</code>», che era in ogni guida del 2023, è
+            diventato obsoleto senza che nessuno lo cancellasse. Se leggi un
+            articolo sui virtual thread, la prima cosa da guardare è la data:
+            prima di JDK 24 le raccomandazioni sono un'altra cosa. Restano
+            inchiodanti solo i metodi nativi e le <code>Object.wait()</code> in
+            certi contesti.
+          </p>
+        </aside>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo"
+              >Togliere il colore spostandolo nel runtime</span
+            >
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Una sola libreria standard, non due. Il codice esistente
+                  diventa scalabile senza riscritture.
+                </li>
+                <li>
+                  Stack trace veri e debugger che funzionano: la pila delle
+                  chiamate esiste davvero.
+                </li>
+                <li>
+                  Nessuna trappola da «funzione bloccante nel posto sbagliato»:
+                  bloccare è legittimo ovunque.
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Un runtime obbligatorio e non rimovibile: niente kernel,
+                  niente microcontrollori, integrazione con il C più costosa.
+                </li>
+                <li>
+                  Memoria: uno stack per task, anche se parte da pochi kB e
+                  cresce a richiesta. Le <code>Future</code> stackless occupano
+                  esattamente le variabili vive, spesso decine di byte.
+                </li>
+                <li>
+                  Controllo: non decidi tu quando avviene uno switch, e non hai
+                  un punto di sospensione visibile nel codice (ne riparliamo al
+                  §5).
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <h2>
+          Una chiamata bloccante in un event loop ferma tutto, non solo sé
+          stessa
+        </h2>
+
+        <p>
+          È il bug numero uno del mondo stackless, e ha una caratteristica
+          crudele: <strong>non produce un errore</strong>. Il programma
+          funziona, i test passano, e in produzione la latenza al
+          novantanovesimo percentile è dieci volte quella attesa.
+        </p>
+
+        <p>
+          La causa è che un event loop è, letteralmente, un ciclo su un solo
+          thread. Ogni coroutine gira fino al prossimo <code>await</code>, poi
+          restituisce il controllo. Se una coroutine chiama qualcosa che non
+          restituisce il controllo — una libreria HTTP sincrona, un
+          <code>time.sleep</code>, una query <code>psycopg2</code>, ma anche un
+          <code>json.loads</code> su venti megabyte o un
+          <code>bcrypt.hashpw</code> — <em>tutte</em> le altre coroutine restano
+          ferme, comprese quelle che avevano già i dati pronti.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">import</span> asyncio, requests, httpx
+
+<span class="c"># SBAGLIATO: requests è sincrona. Cento richieste in parallelo</span>
+<span class="c"># diventano cento richieste in fila, e nessuno se ne accorge.</span>
+<span class="k">async def</span> <span class="f">prezzo_male</span>(codice):
+    <span class="evid">r = requests.<span class="f">get</span>(<span class="s">f"https://api.esempio.it/p/{codice}"</span>)</span>
+    <span class="k">return</span> r.<span class="f">json</span>()[<span class="s">"prezzo"</span>]
+
+<span class="c"># GIUSTO: un client che parla la lingua dell'event loop.</span>
+<span class="k">async def</span> <span class="f">prezzo_bene</span>(client, codice):
+    r = <span class="k">await</span> client.<span class="f">get</span>(<span class="s">f"https://api.esempio.it/p/{codice}"</span>)
+    <span class="k">return</span> r.<span class="f">json</span>()[<span class="s">"prezzo"</span>]
+
+<span class="c"># INEVITABILE: la libreria sincrona non ha alternative (driver legacy,</span>
+<span class="c"># calcolo pesante). Allora la si esilia in un thread vero.</span>
+<span class="k">async def</span> <span class="f">hash_password</span>(pw):
+    <span class="k">return</span> <span class="k">await</span> asyncio.<span class="f">to_thread</span>(bcrypt.<span class="f">hashpw</span>, pw, bcrypt.<span class="f">gensalt</span>())</code></pre>
+          <p class="didascalia">
+            <code>asyncio.to_thread</code> (Python 3.9+) non rende asincrono
+            nulla: sposta il blocco su un thread di un pool, dove può bloccare
+            in pace. È una toppa onesta, non una soluzione — e ha il costo di un
+            thread di sistema per chiamata concorrente.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Anche il codice CPU-bound è «bloccante»</span>
+          </h4>
+          <p>
+            Si impara presto a diffidare delle librerie di rete sincrone, e si
+            dimentica che l'event loop non distingue: un ciclo che macina un
+            milione di elementi non fa I/O, ma per duecento millisecondi non
+            restituisce il controllo, ed è indistinguibile da una
+            <code>time.sleep(0.2)</code>. Su un server web questo significa che
+            una singola richiesta pesante aggiunge duecento millisecondi di
+            latenza a <em>tutte</em> le richieste in volo. Il rimedio è lo
+            stesso: un thread, o meglio un processo, e in Python
+            <code>run_in_executor</code> con un
+            <code>ProcessPoolExecutor</code>.
+          </p>
+        </aside>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Far urlare l'event loop quando lo si strozza</span
+            >
+          </h4>
+          <p>
+            La modalità di debug di asyncio —
+            <code>asyncio.run(main(), debug=True)</code> o
+            <code>PYTHONASYNCIODEBUG=1</code> — registra un avviso ogni volta
+            che un callback tiene il loop per più di 100 ms, con lo stack di chi
+            l'ha fatto. In Node c'è il monitoraggio dell'<em>event loop lag</em>
+            (<code>perf_hooks.monitorEventLoopDelay</code>), esposto da quasi
+            tutti gli agenti APM. È la metrica che va messa in dashboard prima
+            di qualunque altra su un servizio asincrono: se il lag sale, non è
+            un problema di rete, è codice tuo che non molla il controllo.
+          </p>
+        </aside>
+
+        <h2>
+          Ogni <code>await</code> è un punto in cui il tuo codice può sparire
+        </h2>
+
+        <p>
+          Qui il modello stackless si prende la sua rivincita, e insieme si
+          scava la sua buca più profonda. Il vantaggio dichiarato di
+          <code>await</code> è che i punti di sospensione sono
+          <strong>visibili</strong>: fra due <code>await</code> il tuo codice è
+          atomico rispetto alle altre coroutine, e questo elimina un'intera
+          categoria di corse critiche che in Go o con i thread devi difendere
+          con un lock.
+        </p>
+
+        <p>
+          Lo svantaggio è lo stesso fatto, letto al contrario: ogni
+          <code>await</code> è un punto in cui la tua funzione può essere
+          <em>cancellata</em> e non riprendere mai più. Un timeout scade, il
+          client chiude la connessione, un fratello fallisce — e la tua
+          coroutine viene interrotta esattamente lì, con le sue variabili a metà
+          strada.
+        </p>
+
+        <div class="esempio">
+          <p>
+            In Python la cancellazione arriva come un'eccezione,
+            <code>asyncio.CancelledError</code>, sollevata proprio sull'
+            <code>await</code>. Se hai un <code>try/finally</code> che chiude un
+            file o rilascia un lock, funziona. Se invece il tuo
+            <code>finally</code> contiene un altro <code>await</code> —
+            «rilascio il lock <em>distribuito</em> su Redis» — sei in un guaio
+            serio: anche quello può essere cancellato a sua volta, e per
+            proteggerlo serve <code>asyncio.shield</code> o un
+            <code>uncancel</code>. Il rilascio di una risorsa, che in un mondo
+            sincrono è banale, qui diventa un problema di progetto.
+          </p>
+        </div>
+
+        <p>
+          In Rust la cancellazione è ancora più silenziosa, perché non è
+          un'eccezione: è semplicemente il <code>drop</code> del futuro. Nessun
+          codice viene eseguito «al momento della cancellazione» oltre ai
+          distruttori, e la funzione non ha alcun modo di accorgersene o di
+          protestare. Da qui il concetto di <dfn>cancel safety</dfn>, che la
+          documentazione di Tokio dichiara funzione per funzione.
+        </p>
+
+        <div class="codice" data-lang="rust">
+          <pre><code><span class="k">loop</span> {
+    tokio::<span class="f">select!</span> {
+        <span class="c">// read_line NON è cancel-safe: se vince l'altro ramo, questo</span>
+        <span class="c">// futuro viene distrutto e i byte già letti dal socket —</span>
+        <span class="c">// che stavano in un buffer interno — sono persi per sempre.</span>
+        <span class="evid">res = lettore.<span class="f">read_line</span>(&<span class="k">mut</span> riga) =&gt; { <span class="f">gestisci</span>(res, &riga)?; }</span>
+
+        <span class="c">// tick() invece è cancel-safe: non ha stato parziale da perdere.</span>
+        _ = orologio.<span class="f">tick</span>() =&gt; { <span class="f">manda_heartbeat</span>().<span class="k">await</span>?; }
+    }
+}</code></pre>
+          <p class="didascalia">
+            Il bug che ne esce è fra i più difficili da diagnosticare del
+            settore: sotto carico basso non succede mai, perché i due rami non
+            competono quasi mai. Sotto carico alto, righe di protocollo troncate
+            a caso. La regola pratica è di non mettere mai dentro
+            <code>select!</code> un futuro che accumula stato: lo si crea fuori
+            dal ciclo, si passa <code>&amp;mut</code> al futuro, e così
+            sopravvive ai giri.
+          </p>
+        </div>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Go, dal lato opposto, ha deciso che nessuno può uccidere una
+            goroutine: non esiste un <code>kill</code>. La cancellazione è
+            <em>cooperativa ed esplicita</em>, e si chiama
+            <code>context.Context</code> — un parametro che si passa a mano
+            attraverso tutta l'applicazione, e che ogni funzione ben educata
+            controlla. È rumoroso, è ripetitivo, ed è per questo che nella firma
+            di mezza libreria standard di Go il primo parametro è
+            <code>ctx</code>. Anche questo, a suo modo, è un colore: solo che è
+            un parametro invece di una parola chiave.
+          </p>
+        </aside>
+
+        <h2>
+          La concorrenza strutturata rimette un albero dove c'erano task orfani
+        </h2>
+
+        <p>
+          C'è un secondo problema, indipendente dal colore e comune a tutti i
+          modelli: appena puoi lanciare un task «di lato», la relazione fra
+          chiamante e chiamato si spezza. Il tuo <code>spawn</code> ha creato
+          qualcosa che sopravvive a chi l'ha creato, che può fallire senza che
+          nessuno guardi, e che nessuno aspetta. È il <code>goto</code> della
+          concorrenza — e l'analogia è di Nathaniel J. Smith, che nel 2018 l'ha
+          usata per introdurre le <em>nursery</em> di Trio.
+        </p>
+
+        <p>
+          L'idea della <dfn>concorrenza strutturata</dfn> è di ripristinare la
+          regola che rende leggibile il codice sequenziale:
+          <strong
+            >un blocco non finisce finché non è finito tutto quello che ha
+            avviato</strong
+          >. Dentro quel blocco si può divergere in venti task; all'uscita,
+          garantito, non ne resta nessuno vivo. E se uno fallisce, gli altri
+          vengono cancellati e l'errore risale al chiamante, come una
+          normalissima eccezione.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 620 210"
+            width="620"
+            height="210"
+            role="img"
+            aria-label="A sinistra tre task lanciati con spawn che sopravvivono al chiamante e uno fallisce senza che nessuno se ne accorga; a destra gli stessi task racchiusi in un blocco che non termina finché non sono finiti tutti"
+          >
+            <g font-family="Inter, sans-serif">
+              <text
+                x="10"
+                y="18"
+                font-size="13"
+                font-weight="700"
+                fill="#A8442A"
+              >
+                SENZA · task orfani
+              </text>
+
+              <line
+                x1="20"
+                y1="40"
+                x2="20"
+                y2="180"
+                stroke="#1C1B19"
+                stroke-width="2"
+              />
+              <text x="30" y="36" font-size="11.5" fill="#6B6862">
+                chiamante
+              </text>
+              <circle cx="20" cy="170" r="4" fill="#1C1B19" />
+              <text x="30" y="186" font-size="11.5" fill="#6B6862">
+                ritorna subito
+              </text>
+
+              <path
+                d="M 20 60 C 70 60 90 70 110 92"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+                fill="none"
+              />
+              <path
+                d="M 20 78 C 80 78 110 100 150 140"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+                fill="none"
+              />
+              <path
+                d="M 20 96 C 90 96 120 110 190 120"
+                stroke="#A8442A"
+                stroke-width="1.6"
+                fill="none"
+                stroke-dasharray="5 3"
+              />
+
+              <line
+                x1="110"
+                y1="92"
+                x2="250"
+                y2="92"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+              />
+              <line
+                x1="150"
+                y1="140"
+                x2="250"
+                y2="140"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+              />
+              <line
+                x1="190"
+                y1="120"
+                x2="228"
+                y2="120"
+                stroke="#A8442A"
+                stroke-width="1.6"
+                stroke-dasharray="5 3"
+              />
+              <path
+                d="M 222 114 l 12 12 M 234 114 l -12 12"
+                stroke="#A8442A"
+                stroke-width="2"
+              />
+              <text x="242" y="124" font-size="11.5" fill="#A8442A">
+                errore che nessuno legge
+              </text>
+              <text x="256" y="96" font-size="11.5" fill="#6B6862">
+                continua a girare…
+              </text>
+              <text x="256" y="144" font-size="11.5" fill="#6B6862">
+                continua a girare…
+              </text>
+
+              <line
+                x1="310"
+                y1="14"
+                x2="310"
+                y2="196"
+                stroke="#E2DFD8"
+                stroke-width="1"
+                stroke-dasharray="4 4"
+              />
+
+              <text
+                x="332"
+                y="18"
+                font-size="13"
+                font-weight="700"
+                fill="#3E6B4A"
+              >
+                CON · un blocco che aspetta
+              </text>
+
+              <rect
+                x="332"
+                y="44"
+                width="180"
+                height="120"
+                rx="5"
+                fill="#EEF4EF"
+                stroke="#3E6B4A"
+                stroke-dasharray="4 3"
+              />
+              <text
+                x="340"
+                y="60"
+                font-size="11.5"
+                font-family="JetBrains Mono, monospace"
+                fill="#3E6B4A"
+              >
+                async with TaskGroup()
+              </text>
+
+              <line
+                x1="342"
+                y1="70"
+                x2="342"
+                y2="156"
+                stroke="#1C1B19"
+                stroke-width="2"
+              />
+              <path
+                d="M 342 86 C 370 86 380 86 396 86"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+                fill="none"
+              />
+              <path
+                d="M 342 108 C 370 108 380 108 396 108"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+                fill="none"
+              />
+              <path
+                d="M 342 130 C 370 130 380 130 396 130"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+                fill="none"
+              />
+              <line
+                x1="396"
+                y1="86"
+                x2="470"
+                y2="86"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+              />
+              <line
+                x1="396"
+                y1="108"
+                x2="444"
+                y2="108"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+              />
+              <line
+                x1="396"
+                y1="130"
+                x2="470"
+                y2="130"
+                stroke="#1B4D6B"
+                stroke-width="1.6"
+              />
+              <circle cx="470" cy="86" r="3.5" fill="#1B4D6B" />
+              <circle cx="444" cy="108" r="3.5" fill="#1B4D6B" />
+              <circle cx="470" cy="130" r="3.5" fill="#1B4D6B" />
+
+              <line
+                x1="342"
+                y1="156"
+                x2="512"
+                y2="156"
+                stroke="#3E6B4A"
+                stroke-width="1.2"
+                stroke-dasharray="3 3"
+              />
+              <line
+                x1="342"
+                y1="164"
+                x2="342"
+                y2="190"
+                stroke="#1C1B19"
+                stroke-width="2"
+              />
+              <circle cx="342" cy="188" r="4" fill="#1C1B19" />
+              <text x="354" y="192" font-size="11.5" fill="#6B6862">
+                esce solo quando sono finiti tutti
+              </text>
+            </g>
+          </svg>
+          <figcaption>
+            A destra la freccia del controllo torna a essere un albero: quello
+            che entra da sopra esce da sotto, e non ci sono rami che scappano
+            oltre il bordo del riquadro.
+          </figcaption>
+        </figure>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="c"># gather: se una fallisce, le altre restano vive e senza padrone</span>
+<span class="c"># (con return_exceptions=False l'errore risale, ma i task no)</span>
+risultati = <span class="k">await</span> asyncio.<span class="f">gather</span>(<span class="f">a</span>(), <span class="f">b</span>(), <span class="f">c</span>())
+
+<span class="c"># TaskGroup (3.11+): se una fallisce, le altre vengono cancellate,</span>
+<span class="c"># il blocco aspetta che siano davvero finite, e poi solleva un</span>
+<span class="c"># ExceptionGroup con tutto quello che è andato storto.</span>
+<span class="k">async with</span> asyncio.<span class="f">TaskGroup</span>() <span class="k">as</span> tg:
+    ta = tg.<span class="f">create_task</span>(<span class="f">a</span>())
+    tb = tg.<span class="f">create_task</span>(<span class="f">b</span>())
+<span class="evid"># qui sotto: garantito, nessuno dei due è ancora in giro</span>
+risultati = (ta.<span class="f">result</span>(), tb.<span class="f">result</span>())</code></pre>
+          <p class="didascalia">
+            La differenza si vede solo quando qualcosa va male — motivo per cui
+            <code>gather</code> continua a essere insegnato: nel caso felice
+            fanno la stessa cosa.
+          </p>
+        </div>
+
+        <p>
+          Lo stesso schema, con nomi diversi, è ovunque:
+          <code>coroutineScope</code> in Kotlin (dove è il <em>default</em> dal
+          2018, ed è il motivo per cui Kotlin sbaglia meno di Python pur essendo
+          altrettanto colorato), <code>errgroup</code> in Go,
+          <code>TaskGroup</code> in Swift. In Java arriva con
+          <code>StructuredTaskScope</code>, che al momento — JDK 26 — è ancora
+          in <em>preview</em>, alla sesta iterazione: un record che dice quanto
+          sia difficile progettare bene questa cosa.
+        </p>
+
+        <div class="codice" data-lang="java">
+          <pre><code><span class="c">// JDK 25/26, preview: --enable-preview</span>
+<span class="k">try</span> (<span class="k">var</span> scope = <span class="t">StructuredTaskScope</span>.<span class="f">open</span>()) {
+    <span class="t">Subtask</span>&lt;<span class="t">Utente</span>&gt;       u = scope.<span class="f">fork</span>(() -&gt; <span class="f">caricaUtente</span>(id));
+    <span class="t">Subtask</span>&lt;<span class="t">List</span>&lt;<span class="t">Ordine</span>&gt;&gt; o = scope.<span class="f">fork</span>(() -&gt; <span class="f">caricaOrdini</span>(id));
+
+    scope.<span class="f">join</span>();   <span class="c">// o tornano entrambi, o fallisce l'intero blocco</span>
+    <span class="k">return</span> <span class="k">new</span> <span class="t">Pagina</span>(u.<span class="f">get</span>(), o.<span class="f">get</span>());
+}   <span class="c">// uscendo dal try, nessun sotto-task è sopravvissuto</span></code></pre>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Il task che nessuno tiene per mano sparisce</span
+            >
+          </h4>
+          <p>
+            In asyncio, <code>asyncio.create_task()</code> restituisce un
+            oggetto di cui l'event loop conserva solo un riferimento
+            <em>debole</em>. Se non lo assegni a niente, il garbage collector
+            può raccoglierlo a metà esecuzione: il task viene cancellato in un
+            momento arbitrario, senza errori e senza log. La documentazione
+            ufficiale raccomanda di tenere i riferimenti in un
+            <code>set</code> e di ripulirli con <code>add_done_callback</code> —
+            il che è già mezza concorrenza strutturata fatta a mano, ed è un
+            ottimo argomento per usare direttamente un <code>TaskGroup</code>.
+          </p>
+        </aside>
+
+        <h2>Come si sceglie, e perché nessuno dei due modelli ha vinto</h2>
+
+        <p>
+          Le due famiglie non stanno convergendo: stanno occupando terreni
+          diversi. Sotto, le dimensioni su cui si decide davvero.
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              I due modelli sulle dimensioni che contano quando si sceglie una
+              piattaforma.
+            </caption>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Stackless (async/await)</th>
+                <th>Stackful (goroutine, virtual thread)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Colore delle funzioni</td>
+                <td>Sì, e si propaga verso l'alto</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <td>Costo di un task</td>
+                <td>Decine–centinaia di byte, sull'heap</td>
+                <td>Qualche kB di stack, che cresce</td>
+              </tr>
+              <tr>
+                <td>Punti di sospensione</td>
+                <td>Espliciti: fra due <code>await</code> sei atomico</td>
+                <td>Impliciti: il runtime commuta dove vuole</td>
+              </tr>
+              <tr>
+                <td>Errore tipico</td>
+                <td>Chiamata bloccante che strozza il loop</td>
+                <td>Corse critiche sulla memoria condivisa</td>
+              </tr>
+              <tr>
+                <td>Cancellazione</td>
+                <td>Immediata sui punti di <code>await</code>, e delicata</td>
+                <td>Cooperativa ed esplicita (<code>ctx</code>)</td>
+              </tr>
+              <tr>
+                <td>Runtime richiesto</td>
+                <td>Nessuno o a scelta (Rust); integrato (Python, JS)</td>
+                <td>Obbligatorio e non rimovibile</td>
+              </tr>
+              <tr>
+                <td>Integrazione con il C / codice nativo</td>
+                <td>Trasparente</td>
+                <td>Costosa: rompe l'illusione, serve un thread vero</td>
+              </tr>
+              <tr>
+                <td>Debug e stack trace</td>
+                <td>Frammentati: la pila logica non è quella reale</td>
+                <td>Naturali, è una pila di chiamate vera</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          La lettura pratica: se stai scrivendo un servizio applicativo su JVM,
+          i virtual thread hanno appena reso obsoleto lo stile reattivo, e non
+          c'è ragione di scegliere una catena di <code>CompletableFuture</code>
+          per codice nuovo. Se stai scrivendo sistemi — un proxy, un database,
+          un firmware — il modello stackless ti dà un controllo che l'altro non
+          può darti, e il colore è una seccatura che si paga una volta. Se stai
+          scrivendo Python o JavaScript, non stai scegliendo niente: l'event
+          loop c'era già, e il tuo lavoro è non strozzarlo.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«Async è più veloce» è quasi sempre falso</span
+            >
+          </h4>
+          <p>
+            <code>async</code> non aggiunge un solo ciclo di CPU alla tua
+            disposizione: serve a tenere <em>in attesa</em> molte operazioni
+            contemporaneamente pagando pochissimo per ognuna. Su un carico
+            CPU-bound è più lento della versione sincrona, perché ci aggiungi il
+            costo dello scheduler. Su un carico con dieci richieste al secondo è
+            indistinguibile. Comincia a pagare intorno alle migliaia di
+            connessioni concorrenti — il vecchio
+            <em>problema dei 10 000 client</em> di Dan Kegel, del 1999, che è la
+            ragione storica per cui tutto questo esiste.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Una terza strada si sta aprendo proprio adesso in Python: con la
+            build <em>free-threaded</em>, ufficialmente supportata dalla 3.14
+            (PEP 779), i thread veri tornano a essere una risposta sensata alla
+            concorrenza, GIL o non GIL. Non cancella asyncio — centomila
+            connessioni restano troppe per centomila thread di sistema — ma
+            sposta la soglia oltre la quale conviene colorare il proprio codice,
+            e per molte applicazioni quella soglia adesso è più in alto di
+            quanto sarà mai il loro traffico.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Il colore non è una convenzione sintattica: solo una funzione
+            riscritta dal compilatore sa sospendersi, e la riscrittura è
+            visibile nel tipo di ritorno.
+          </li>
+          <li>
+            Stackless significa niente runtime obbligatorio e task piccolissimi;
+            stackful significa niente colore ma un runtime che deve sapere tutto
+            di ogni chiamata bloccante.
+          </li>
+          <li>
+            Una chiamata bloccante — di rete <em>o di CPU</em> — dentro un event
+            loop rallenta tutte le altre coroutine, e non produce nessun errore:
+            si vede solo nelle code di latenza.
+          </li>
+          <li>
+            Ogni <code>await</code> è insieme una garanzia di atomicità e un
+            punto in cui la funzione può essere cancellata a metà: la pulizia
+            delle risorse diventa un problema di progetto.
+          </li>
+          <li>
+            La concorrenza strutturata (<code>TaskGroup</code>,
+            <code>coroutineScope</code>, <code>StructuredTaskScope</code>)
+            rimette un albero al posto dei task orfani: un blocco non finisce
+            finché non è finito tutto quello che ha avviato.
+          </li>
+          <li>
+            <code>async</code> non è parallelismo e non è velocità: è capacità
+            di attesa concorrente a basso costo. Sotto le migliaia di
+            connessioni, spesso non serve.
+          </li>
+          <li>
+            Sui virtual thread, controlla sempre la data di ciò che leggi: da
+            JDK 24 il pinning da <code>synchronized</code> non esiste più, e
+            metà dei consigli in circolazione è scaduta.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >Il tempo è una bugia: orologi logici nei sistemi distribuiti</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Backpressure: cosa succede quando il produttore è più veloce del
+              consumatore</a
+            >
+          </li>
+          <li>
+            <a href="../4-sistemi/01-come-mente-un-profiler.html"
+              >Come mente un profiler — e perché mente il doppio sul codice
+              asincrono</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
