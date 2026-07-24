@@ -59,6 +59,14 @@ Nota sui percorsi: dalla cartella di un'area il CSS è `../assets/lezioni.css` e
 
 **Regole locali:** nel `<style>` in fondo al `<head>` della singola pagina. Il foglio comune si tocca solo quando la stessa regola locale è comparsa in tre lezioni diverse.
 
+## Pubblicazione
+
+La collana è un repository pubblico — `git@github.com:gabrieleAbrate/approfondimenti.git` — servito da GitHub Pages su **https://gabrieleabrate.github.io/approfondimenti/**. Serve a leggere le lezioni dal telefono: l'HTML si adatta allo schermo, il PDF no.
+
+Quando una lezione è finita e l'indice aggiornato, si chiude con un commit e un `git push`: trenta secondi dopo è online. Il messaggio di commit è in inglese, come il resto del codice.
+
+Il file `.nojekyll` nella radice disattiva la pipeline Jekyll di GitHub e non va rimosso. I PDF sono esclusi dal repo (`.gitignore`): sono artefatti di stampa, si rigenerano dalla pagina.
+
 ## Flusso di lavoro
 
 Il flusso di una lezione (proposta degli argomenti → spiegazione → dettagli → esercizi) sta nella skill `lezione`: invocala con `/lezione`.
