@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Property-based testing · Approfondimenti</title>
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 2,
+        "titolo": "Property-based testing",
+        "sottotitolo": "Smettere di scrivere esempi, iniziare a dichiarare invarianti",
+        "area": "ingegneria",
+        "tag": ["testing", "qualita", "python", "tool"],
+        "data": "2026-07-24",
+        "minuti": 18,
+        "sommario": "Un test a esempi verifica solo i casi che avevi già immaginato. Le quattro forme di proprietà che coprono quasi tutto, lo shrinking come vera invenzione, la distribuzione dei generatori, la riproducibilità dei fallimenti e il testing stateful contro un modello."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Scaletta dello shrinking: i passi di riduzione di un controesempio,
+         dal mostro generato al minimo che ancora fallisce. */
+      .scaletta {
+        font-family: var(--mono);
+        font-size: 14px;
+        line-height: 1.6;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: passo;
+      }
+      .scaletta li {
+        display: grid;
+        grid-template-columns: 2.4rem 1fr;
+        gap: var(--s2);
+        align-items: baseline;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--filo);
+      }
+      .scaletta li:last-child {
+        border-bottom: none;
+      }
+      .scaletta li::before {
+        counter-increment: passo;
+        content: counter(passo);
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--testo-tenue);
+        text-align: right;
+      }
+      .scaletta .valore {
+        overflow-wrap: anywhere;
+      }
+      .scaletta .minimo .valore {
+        color: var(--attenzione);
+        font-weight: 600;
+      }
+      .scaletta .glossa {
+        display: block;
+        font-family: var(--sans);
+        font-size: 13.5px;
+        color: var(--testo-tenue);
+      }
+
+      /* Sequenza di operazioni del test stateful: una riga per passo,
+         con la colonna del modello accanto a quella del sistema reale. */
+      .traccia {
+        font-family: var(--mono);
+        font-size: 14px;
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .traccia th {
+        font-family: var(--sans);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--testo-tenue);
+        text-align: left;
+        padding-bottom: 6px;
+      }
+      .traccia td {
+        padding: 5px 12px 5px 0;
+        border-top: 1px solid var(--filo);
+      }
+      .traccia .rotta td {
+        color: var(--attenzione);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Ingegneria ·
+          <span class="numero">Lezione 02</span>
+        </p>
+
+        <h1>Property-based testing</h1>
+
+        <p class="sottotitolo">
+          Smettere di scrivere esempi, iniziare a dichiarare invarianti
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-24">24 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>18 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">testing</span>
+          <span class="tag">qualità</span>
+          <span class="tag">tool</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          Il testing che si impara all'università è un elenco di esempi: chiami
+          la funzione con <code>3</code>, ti aspetti <code>9</code>, verde. Il
+          problema è che quegli esempi li scrivi tu, con la stessa testa con cui
+          hai scritto il codice — e i bug vivono esattamente dove quella testa
+          non è arrivata.
+        </p>
+        <p>
+          Il property-based testing ribalta la domanda. Non «cosa deve
+          restituire con questo input», ma «cosa deve valere
+          <em>per ogni</em> input»: che decodificare ciò che hai codificato
+          ridia l'originale, che il saldo non vada mai sotto zero, che l'output
+          sia sempre ordinato. Poi lascia che sia la libreria a cercare il
+          controesempio, per centinaia di casi che non avresti mai scritto a
+          mano.
+        </p>
+        <p>
+          La parte davvero interessante, però, non è la generazione casuale: è
+          quello che succede <em>dopo</em> il fallimento. Ed è lì che questa
+          lezione passa più tempo.
+        </p>
+      </div>
+
+      <!-- ================= CORPO ================= -->
+      <main class="corpo">
+        <h2>Un test a esempi verifica solo i casi che avevi già immaginato</h2>
+
+        <p>
+          Prendiamo una funzione banale, di quelle che finiscono in ogni
+          progetto: troncare un testo a una lunghezza massima, aggiungendo i
+          puntini di sospensione se il taglio è avvenuto.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">def</span> <span class="f">tronca</span>(testo, massimo):
+    <span class="k">if</span> <span class="f">len</span>(testo) &lt;= massimo:
+        <span class="k">return</span> testo
+    <span class="k">return</span> testo[:massimo] + <span class="s">"…"</span></code></pre>
+        </div>
+
+        <p>
+          I test che scriveresti sono i test che ho appena pensato anch'io:
+          stringa corta, stringa lunga, stringa esattamente al limite. Tre casi,
+          tre righe verdi, copertura del 100% delle istruzioni. E la funzione è
+          sbagliata.
+        </p>
+
+        <div class="esempio">
+          <p>
+            <code>tronca("ciao", 2)</code> restituisce <code>"ci…"</code>: tre
+            caratteri, dove il contratto ne prometteva al massimo due. Il bug
+            non sta in un ramo scoperto — sta nel fatto che nessuno dei tre
+            esempi metteva alla prova il rapporto fra la lunghezza del suffisso
+            e il limite. La copertura non se ne accorge, perché quella riga era
+            stata eseguita: solo mai con un valore che la smentisse.
+          </p>
+        </div>
+
+        <p>
+          La proprietà, invece, dice qual è il contratto e basta: comunque io
+          chiami questa funzione, il risultato non supera il massimo richiesto.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">from</span> hypothesis <span class="k">import</span> given
+<span class="k">from</span> hypothesis <span class="k">import</span> strategies <span class="k">as</span> st
+
+<span class="evid">@<span class="f">given</span>(st.<span class="f">text</span>(), st.<span class="f">integers</span>(min_value=<span class="n">0</span>, max_value=<span class="n">200</span>))</span>
+<span class="k">def</span> <span class="f">test_tronca_rispetta_il_limite</span>(testo, massimo):
+    <span class="k">assert</span> <span class="f">len</span>(<span class="f">tronca</span>(testo, massimo)) &lt;= massimo</code></pre>
+          <p class="didascalia">
+            Il decoratore <code>@given</code> trasforma i parametri della
+            funzione di test in valori generati: il corpo del test non riceve
+            più un caso, ma un caso qualsiasi fra quelli che la strategia sa
+            produrre.
+          </p>
+        </div>
+
+        <p>
+          Hypothesis lo rompe in qualche decina di millisecondi, e — vedremo fra
+          poco perché è la cosa importante — lo rompe riportando
+          <code>testo="0"</code>, <code>massimo=0</code>. Non una stringa
+          casuale di duecento caratteri Unicode: il caso più piccolo possibile
+          che esibisce il difetto.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Nasce da un problema di specifiche, non di copertura</span
+            >
+          </h4>
+          <p>
+            QuickCheck (Claessen e Hughes, 1999) non nasce nel mondo del testing
+            industriale ma in quello dei linguaggi funzionali, dove esisteva già
+            l'abitudine a scrivere le <em>leggi</em> che una struttura deve
+            rispettare: che <code>map</code> preservi la lunghezza, che la
+            concatenazione sia associativa, che un funtore rispetti l'identità.
+            Quelle leggi erano commenti nella documentazione, verificate a mano
+            sulla lavagna.
+          </p>
+          <p>
+            L'intuizione fu che
+            <strong
+              >una legge scritta in quel modo è già un programma
+              eseguibile</strong
+            >: se la esprimi come funzione booleana degli input, una macchina
+            può provare a smentirla al posto tuo. Il salto non è «generare input
+            casuali» — quello si chiama fuzzing e c'era da un pezzo — ma
+            <em>partire dalla specifica</em> e usare la casualità solo come
+            strumento per attaccarla.
+          </p>
+        </aside>
+
+        <h2>
+          Quattro forme di proprietà che coprono quasi tutto il lavoro vero
+        </h2>
+
+        <p>
+          L'obiezione immediata di chiunque provi questa tecnica è sempre la
+          stessa: «bello, ma per la mia funzione non mi viene in mente nessuna
+          proprietà». Quasi sempre è falso, e il motivo è che si cerca la
+          proprietà sbagliata — quella che ricalcola il risultato. Le proprietà
+          utili sono quattro famiglie, e conviene passarle in rassegna come una
+          lista della spesa.
+        </p>
+
+        <h3>Andata e ritorno</h3>
+
+        <p>
+          Ogni volta che esistono due funzioni inverse — serializza e
+          deserializza, codifica e decodifica, comprimi e decomprimi, scrivi sul
+          database e rileggi — la proprietà si scrive da sola:
+          <code>decodifica(codifica(x)) == x</code>. È la più redditizia in
+          assoluto, perché non richiede di sapere <em>cosa</em> produce la
+          codifica: solo che nulla vada perso per strada.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="c"># Attenzione al verso: questo trova i bug del decodificatore</span>
+<span class="c"># quando è il codificatore a essere corretto, e viceversa.</span>
+@<span class="f">given</span>(st.<span class="f">dictionaries</span>(st.<span class="f">text</span>(), st.<span class="f">integers</span>()))
+<span class="k">def</span> <span class="f">test_json_andata_e_ritorno</span>(dati):
+    <span class="k">assert</span> json.<span class="f">loads</span>(json.<span class="f">dumps</span>(dati)) == dati</code></pre>
+        </div>
+
+        <div class="esempio">
+          <p>
+            Un caso vero e famigerato: con <code>st.floats()</code> quella
+            proprietà fallisce su <code>nan</code>, perché
+            <code>nan != nan</code> per definizione dello standard IEEE 754. Non
+            è un bug di <code>json</code> ed è il tipo di scoperta che rende
+            utile la tecnica: il test non ti dice solo dove il codice sbaglia,
+            ti dice dove il tuo <em>modello mentale</em> del dominio è
+            approssimato.
+          </p>
+        </div>
+
+        <h3>Invarianti e relazioni metamorfiche</h3>
+
+        <p>
+          Quando non c'è un'inversa, spesso c'è una proprietà strutturale che il
+          risultato deve avere comunque: l'output di un ordinamento è ordinato
+          <em>ed è una permutazione</em> dell'input (la seconda metà è quella
+          che la gente dimentica, ed è quella che smaschera l'ordinamento che
+          perde i duplicati). Oppure c'è una relazione fra due invocazioni
+          diverse — è la famiglia <dfn>metamorfica</dfn>: non so quale sia il
+          risultato giusto, ma so come deve cambiare se cambio l'input in un
+          certo modo.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Non so quali risultati debba restituire il motore di ricerca per la
+            query «casa». So però che aggiungere un filtro non può
+            <em>aumentare</em> il numero di risultati, che cercare «casa» e
+            «&nbsp;casa&nbsp;» deve dare lo stesso insieme, e che i risultati
+            della pagina 2 non devono comparire anche nella pagina 1. Tre
+            proprietà, zero risultati attesi scritti a mano — e la terza è
+            precisamente il bug di impaginazione che compare in ogni sistema che
+            ordina per un campo non univoco.
+          </p>
+        </div>
+
+        <h3>Oracolo: un'implementazione stupida di riferimento</h3>
+
+        <p>
+          Se stai ottimizzando qualcosa, hai già la proprietà migliore che
+          esista: la versione lenta e ovvia. La ricerca binaria si confronta con
+          la scansione lineare, la cache con un dizionario, la query SQL con un
+          <code>for</code> in Python su tutte le righe. È la forma di gran lunga
+          più efficace durante un rifacimento, perché l'oracolo è codice che già
+          esiste e di cui ti fidi.
+        </p>
+
+        <h3>Idempotenza</h3>
+
+        <p>
+          Normalizzare, formattare, deduplicare, applicare una migrazione: sono
+          tutte operazioni che applicate due volte devono dare lo stesso
+          risultato di una — <code>f(f(x)) == f(x)</code>. Sembra una banalità
+          finché non la si prova su un formattatore di codice o su uno script di
+          migrazione: la percentuale di questi strumenti che la viola alla prima
+          esecuzione del test è imbarazzante.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">La proprietà tautologica</span>
+          </h4>
+          <p>
+            La tentazione, davanti a una funzione di logica di business, è di
+            scrivere l'oracolo <em>riscrivendo l'implementazione</em> dentro il
+            test:
+          </p>
+          <div class="codice" data-lang="python">
+            <pre><code>@<span class="f">given</span>(st.<span class="f">integers</span>(<span class="n">0</span>, <span class="n">10000</span>), st.<span class="f">integers</span>(<span class="n">0</span>, <span class="n">100</span>))
+<span class="k">def</span> <span class="f">test_sconto</span>(prezzo, sconto):
+    <span class="c"># inutile: se sbaglio l'arrotondamento qui, lo sbaglio identico là</span>
+    <span class="k">assert</span> <span class="f">applica_sconto</span>(prezzo, sconto) == prezzo - (prezzo * sconto // <span class="n">100</span>)</code></pre>
+          </div>
+          <p>
+            Questo test non verifica niente: passa se i due errori coincidono,
+            cioè quasi sempre. Le proprietà buone sono
+            <strong>più deboli</strong>
+            del risultato esatto: il prezzo scontato non è mai negativo, non è
+            mai maggiore dell'originale, uno sconto dello 0% lascia tutto
+            invariato, uno sconto maggiore ne sconta di più. Nessuna di queste
+            ricalcola il risultato, e insieme inchiodano la funzione abbastanza
+            da farla crollare al primo errore di segno o di arrotondamento.
+          </p>
+        </aside>
+
+        <h2>Lo shrinking è la vera invenzione, non la casualità</h2>
+
+        <p>
+          Immagina un fallimento senza riduzione. La libreria genera una lista
+          di 87 numeri interi a caso, tre dei quali negativi e uno pari a
+          <code>-2<sup>63</sup></code
+          >, il test esplode e ti stampa tutti e 87 i valori. Buona fortuna: hai
+          un fallimento, ma non hai una diagnosi. Cinquanta di quei numeri sono
+          rumore, e tu non sai quali.
+        </p>
+
+        <p>
+          Lo <dfn>shrinking</dfn> è la fase che parte da lì: preso un input che
+          fallisce, la libreria prova sistematicamente input «più piccoli» —
+          liste più corte, numeri più vicini a zero, stringhe più brevi e con
+          caratteri più comuni — e tiene ogni riduzione che <em>continua</em> a
+          far fallire il test. Si ferma quando nessuna mossa ulteriore preserva
+          il fallimento.
+        </p>
+
+        <div class="schema">
+          <ol class="scaletta">
+            <li>
+              <span class="valore"
+                >[512, -3, 0, 88, 7, -2147483648, 41, 9, …, 17]
+                <span class="glossa"
+                  >il controesempio grezzo: 87 elementi, illeggibile</span
+                ></span
+              >
+            </li>
+            <li>
+              <span class="valore"
+                >[512, -3, 0, 88, 7, -2147483648]
+                <span class="glossa"
+                  >la coda viene tagliata: il test fallisce ancora</span
+                ></span
+              >
+            </li>
+            <li>
+              <span class="valore"
+                >[0, 88, -2147483648]
+                <span class="glossa"
+                  >si tolgono elementi anche in mezzo, uno alla volta</span
+                ></span
+              >
+            </li>
+            <li>
+              <span class="valore"
+                >[-2147483648]
+                <span class="glossa"
+                  >restano solo gli elementi indispensabili al fallimento</span
+                ></span
+              >
+            </li>
+            <li class="minimo">
+              <span class="valore"
+                >[-1]
+                <span class="glossa"
+                  >anche il valore si semplifica: il bug non c'entra con
+                  l'overflow, c'entra con il segno</span
+                ></span
+              >
+            </li>
+          </ol>
+        </div>
+
+        <p>
+          Guarda l'ultimo passo, perché è tutto il punto: senza shrinking
+          avresti passato mezz'ora a indagare su un presunto problema di
+          overflow a 64 bit. Con lo shrinking, il report dice <code>[-1]</code>,
+          e la diagnosi è immediata — la funzione non gestisce i numeri
+          negativi. Il controesempio minimo non è solo più corto:
+          <strong>elimina le coincidenze</strong>, e ciò che resta è quasi
+          sempre la causa.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Shrinking integrato contro shrinking per tipo</span
+            >
+          </h4>
+          <p>
+            QuickCheck, nella formulazione originale, chiede due cose per ogni
+            tipo: come generarlo e come rimpicciolirlo (una funzione
+            <code>shrink</code> separata). Funziona finché i generatori sono
+            semplici, ma si rompe appena li componi: se generi «una data valida»
+            filtrando date a caso, la funzione di shrinking generica non sa
+            nulla di quel vincolo e produce riduzioni <em>non valide</em>, che
+            fanno fallire il test per il motivo sbagliato. Molte persone,
+            davanti a questo, smettono semplicemente di scrivere shrinker per i
+            propri tipi — e restano con i controesempi mostruosi.
+          </p>
+          <p>
+            Hypothesis ha rifondato il meccanismo un livello più in basso: non
+            riduce <em>il valore</em>, riduce la
+            <strong>sequenza di scelte casuali</strong> che ha portato a
+            costruirlo, e poi rigenera il valore da quella sequenza più
+            semplice. Il vantaggio è strutturale: il valore ricostruito passa di
+            nuovo attraverso i tuoi generatori, quindi
+            <strong>è valido per costruzione</strong>, qualunque vincolo tu
+            abbia imposto. Lo shrinking smette di essere una cosa che devi
+            scrivere e diventa una cosa che ottieni gratis. È la ragione
+            principale per cui oggi le librerie serie adottano quasi tutte una
+            variante di shrinking integrato.
+          </p>
+        </aside>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Le librerie principali per ecosistema e la strategia di riduzione
+              adottata. La colonna che conta, nella scelta, è l'ultima.
+            </caption>
+            <thead>
+              <tr>
+                <th>Ecosistema</th>
+                <th>Libreria</th>
+                <th>Shrinking</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Python</td>
+                <td>Hypothesis</td>
+                <td>Integrato, sulla sequenza di scelte</td>
+              </tr>
+              <tr>
+                <td>JavaScript / TypeScript</td>
+                <td>fast-check</td>
+                <td>Integrato, l'arbitrary porta con sé le riduzioni</td>
+              </tr>
+              <tr>
+                <td>Java / JVM</td>
+                <td>jqwik</td>
+                <td>Integrato</td>
+              </tr>
+              <tr>
+                <td>Rust</td>
+                <td>proptest</td>
+                <td>Integrato (albero dei valori)</td>
+              </tr>
+              <tr>
+                <td>Rust</td>
+                <td>quickcheck</td>
+                <td>Separato, per tipo</td>
+              </tr>
+              <tr>
+                <td>Haskell</td>
+                <td>QuickCheck</td>
+                <td>Separato, per tipo (l'originale del 1999)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Generare non è sorteggiare: la distribuzione decide cosa trovi</h2>
+
+        <p>
+          «Genera numeri interi a caso» suona neutro, ma non lo è. Se
+          sorteggiassi uniformemente sui 2<sup>64</sup> valori possibili, la
+          probabilità di ottenere <code>0</code> — cioè il valore che rompe metà
+          del codice scritto dall'umanità — sarebbe di circa una su diciotto
+          miliardi di miliardi. Un generatore uniforme è, per il testing, quasi
+          inutile.
+        </p>
+
+        <p>
+          Per questo le strategie sono <em>truccate</em>: pescano molto più
+          spesso gli estremi (<code>0</code>, <code>1</code>, <code>-1</code>, i
+          massimi e minimi del tipo), le liste vuote, le stringhe vuote, i
+          caratteri che storicamente rompono le cose. E crescono in complessità
+          man mano che il test procede, per dare fastidio prima nei modi facili
+          e poi in quelli difficili.
+        </p>
+
+        <div class="esempio">
+          <p>
+            <code>st.text()</code> non genera parole italiane: genera con
+            allegria <code>""</code>, <code>"0"</code>, caratteri di controllo,
+            emoji, e soprattutto cose come <code>"\r\n"</code> o lo spazio
+            solitario. Sembra ostilità gratuita finché quel testo non finisce in
+            un nome di file, in un header HTTP o in una query — e allora scopri
+            che la tua funzione di sanificazione era sanificante solo per gli
+            input che ti eri figurato.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Filtrare invece di costruire</span>
+          </h4>
+          <p>
+            Serve un numero pari? La scrittura ovvia è
+            <code>st.integers().filter(lambda x: x % 2 == 0)</code>: butta via
+            metà dei casi generati, accettabile. Ma serve una data del 29
+            febbraio, o un utente maggiorenne con l'email verificata? Il filtro
+            scarta il 99,9% dei tentativi, la generazione diventa lentissima e
+            Hypothesis alla fine solleva un errore perché non riesce a trovare
+            abbastanza esempi validi.
+          </p>
+          <p>
+            La regola è:
+            <strong
+              >filtra solo per esclusioni rare, costruisci per tutto il
+              resto.</strong
+            >
+            Non generare a caso sperando che il vincolo capiti; genera i pezzi
+            liberi e assembla qualcosa che soddisfi il vincolo per costruzione.
+          </p>
+          <div class="codice" data-lang="python">
+            <pre><code><span class="c"># no: la probabilità di indovinare a caso una data valida è bassissima</span>
+date_valide = st.<span class="f">tuples</span>(st.<span class="f">integers</span>(), st.<span class="f">integers</span>(), st.<span class="f">integers</span>()).<span class="f">filter</span>(e_valida)
+
+<span class="c"># sì: si costruisce, e ogni valore generato è valido per costruzione</span>
+<span class="k">from</span> hypothesis.strategies <span class="k">import</span> composite
+
+<span class="evid">@composite</span>
+<span class="k">def</span> <span class="f">utenti_maggiorenni</span>(draw):
+    limite = datetime.date.<span class="f">today</span>() - datetime.<span class="f">timedelta</span>(days=<span class="n">18</span> * <span class="n">365</span>)
+    <span class="k">return</span> <span class="t">Utente</span>(
+        nascita=draw(st.<span class="f">dates</span>(max_value=limite)),
+        email=draw(st.<span class="f">emails</span>()),
+        verificata=<span class="k">True</span>,
+    )</code></pre>
+          </div>
+        </aside>
+
+        <h2>Un fallimento casuale che non sai riprodurre non vale niente</h2>
+
+        <p>
+          Qui c'è l'obiezione seria, quella che porta molti team a rifiutare la
+          tecnica: se ogni esecuzione usa input diversi, la build diventa
+          instabile — passa oggi, fallisce domani senza che nessuno abbia
+          toccato niente. E un test che fallisce in modo intermittente, in un
+          team, viene disattivato entro due settimane.
+        </p>
+
+        <p>
+          La risposta di Hypothesis è un database locale (la cartella
+          <code>.hypothesis/</code>): ogni controesempio trovato viene salvato e
+          <strong>riprovato per primo</strong> alle esecuzioni successive. In
+          locale, quindi, il test che ti ha appena fatto fallire continuerà a
+          fallire finché non hai risolto — è deterministico proprio quando ti
+          serve.
+        </p>
+
+        <p>
+          Il problema è che quella cartella, in CI, di solito non sopravvive fra
+          un'esecuzione e l'altra. Il rimedio è una disciplina precisa, ed è
+          l'unica cosa da ricordare di questa sezione:
+          <strong
+            >quando la generazione trova un caso, quel caso va promosso a
+            esempio scritto nel codice.</strong
+          >
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">from</span> hypothesis <span class="k">import</span> given, example, settings
+
+<span class="evid">@<span class="f">example</span>(testo=<span class="s">"0"</span>, massimo=<span class="n">0</span>)</span>  <span class="c"># trovato dalla generazione: resta qui per sempre</span>
+@<span class="f">given</span>(st.<span class="f">text</span>(), st.<span class="f">integers</span>(min_value=<span class="n">0</span>, max_value=<span class="n">200</span>))
+<span class="k">def</span> <span class="f">test_tronca_rispetta_il_limite</span>(testo, massimo):
+    <span class="k">assert</span> <span class="f">len</span>(<span class="f">tronca</span>(testo, massimo)) &lt;= massimo</code></pre>
+          <p class="didascalia">
+            Gli esempi dichiarati con <code>@example</code> vengono eseguiti
+            sempre e per primi, e non subiscono shrinking: sono test di
+            regressione a tutti gli effetti. La generazione casuale continua a
+            cercare oltre, per conto suo.
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Come si configura in una pipeline vera</span>
+          </h4>
+          <p>
+            Due regolazioni fanno quasi tutto il lavoro.
+            <code>@settings(max_examples=…)</code> stabilisce quanti casi
+            provare: un centinaio in locale per restare sotto il secondo, molti
+            di più nella build notturna, dove il tempo non è un problema e vale
+            la pena cercare più a fondo.
+            <code>@settings(derandomize=True)</code> rende invece la generazione
+            deterministica a partire dal test stesso: stessa build, stessi
+            input, nessuna intermittenza — al prezzo di non esplorare mai nulla
+            di nuovo finché il test non cambia.
+          </p>
+          <p>
+            Attenzione a <code>deadline</code>: Hypothesis fallisce il test se
+            un singolo caso supera il tempo previsto, e con un debugger
+            attaccato o su una macchina di CI carica questo produce fallimenti
+            che non c'entrano niente con la logica. È il primo parametro che
+            vorrai allentare, ed è anche un segnale — se un caso è lento, spesso
+            è perché il test sta toccando la rete o il disco, che è la cosa da
+            non fare (ci torniamo nell'ultima sezione).
+          </p>
+        </aside>
+
+        <h2>Stateful testing: generare sequenze, non valori</h2>
+
+        <p>
+          Finora abbiamo generato <em>input</em>. Il salto successivo è generare
+          <em>storie</em>: sequenze di operazioni sul sistema, in ordine
+          casuale, confrontando passo per passo il comportamento reale con
+          quello di un modello volutamente stupido — un modello che sarebbe
+          troppo lento o troppo ingenuo per la produzione, ma di cui è ovvio a
+          occhio nudo che sia corretto.
+        </p>
+
+        <p>
+          È la forma più potente della tecnica, perché una quantità enorme di
+          bug non dipende da <em>un</em> input ma dall'<em>ordine</em> in cui
+          sono successe le cose. Una cache LRU è l'esempio da manuale: ogni
+          singola operazione può essere corretta, e l'insieme sbagliato.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">from</span> hypothesis.stateful <span class="k">import</span> RuleBasedStateMachine, rule, invariant
+<span class="k">from</span> collections <span class="k">import</span> OrderedDict
+
+<span class="k">class</span> <span class="t">ConfrontoCache</span>(<span class="t">RuleBasedStateMachine</span>):
+    <span class="s">"""Confronta la cache vera con un modello ovvio ma inefficiente."""</span>
+
+    <span class="k">def</span> <span class="f">__init__</span>(self):
+        <span class="f">super</span>().<span class="f">__init__</span>()
+        self.reale = <span class="t">CacheLRU</span>(capienza=<span class="n">3</span>)
+        self.modello = <span class="f">OrderedDict</span>()  <span class="c"># il modello: nessuna ottimizzazione</span>
+
+    <span class="evid">@<span class="f">rule</span>(chiave=st.<span class="f">integers</span>(<span class="n">0</span>, <span class="n">5</span>), valore=st.<span class="f">integers</span>())</span>
+    <span class="k">def</span> <span class="f">scrivi</span>(self, chiave, valore):
+        self.reale.<span class="f">put</span>(chiave, valore)
+        self.modello[chiave] = valore
+        self.modello.<span class="f">move_to_end</span>(chiave)
+        <span class="k">if</span> <span class="f">len</span>(self.modello) &gt; <span class="n">3</span>:
+            self.modello.<span class="f">popitem</span>(last=<span class="k">False</span>)  <span class="c"># espelle il meno recente</span>
+
+    <span class="evid">@<span class="f">rule</span>(chiave=st.<span class="f">integers</span>(<span class="n">0</span>, <span class="n">5</span>))</span>
+    <span class="k">def</span> <span class="f">leggi</span>(self, chiave):
+        atteso = self.modello.<span class="f">get</span>(chiave)
+        <span class="k">if</span> atteso <span class="k">is not</span> <span class="k">None</span>:
+            self.modello.<span class="f">move_to_end</span>(chiave)  <span class="c"># anche leggere aggiorna la freschezza</span>
+        <span class="k">assert</span> self.reale.<span class="f">get</span>(chiave) == atteso
+
+    <span class="evid">@<span class="f">invariant</span>()</span>
+    <span class="k">def</span> <span class="f">non_sfora_mai_la_capienza</span>(self):
+        <span class="k">assert</span> <span class="f">len</span>(self.reale) &lt;= <span class="n">3</span>
+
+<span class="t">TestCache</span> = <span class="t">ConfrontoCache</span>.<span class="t">TestCase</span>  <span class="c"># così pytest la raccoglie</span></code></pre>
+          <p class="didascalia">
+            Le <code>@rule</code> sono le mosse che la macchina può giocare, con
+            i propri parametri generati; l'<code>@invariant</code> viene
+            verificato dopo <em>ogni</em> mossa. Le chiavi sono limitate a sei
+            valori di proposito: su un intervallo enorme le collisioni sarebbero
+            rarissime, e le collisioni sono esattamente ciò che vogliamo
+            provocare.
+          </p>
+        </div>
+
+        <p>
+          Un bug classico che solo questo tipo di test trova: una cache che
+          aggiorna l'ordine di freschezza sulle scritture ma non sulle letture.
+          Si comporta correttamente in ogni test a esempi ragionevole, ed è una
+          FIFO travestita da LRU.
+        </p>
+
+        <div class="tabella">
+          <table class="traccia">
+            <caption>
+              La sequenza minima che smaschera l'errore. Le prime tre mosse non
+              rivelano nulla; è la lettura al passo 4 a fare la differenza, e il
+              suo effetto si vede solo due mosse dopo.
+            </caption>
+            <thead>
+              <tr>
+                <th>Mossa</th>
+                <th>Modello (dal meno fresco)</th>
+                <th>Cache difettosa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>scrivi(1)</td>
+                <td>[1]</td>
+                <td>[1]</td>
+              </tr>
+              <tr>
+                <td>scrivi(2)</td>
+                <td>[1, 2]</td>
+                <td>[1, 2]</td>
+              </tr>
+              <tr>
+                <td>scrivi(3)</td>
+                <td>[1, 2, 3]</td>
+                <td>[1, 2, 3]</td>
+              </tr>
+              <tr>
+                <td>leggi(1)</td>
+                <td>[2, 3, 1]</td>
+                <td>[1, 2, 3]</td>
+              </tr>
+              <tr>
+                <td>scrivi(4)</td>
+                <td>[3, 1, 4]</td>
+                <td>[2, 3, 4]</td>
+              </tr>
+              <tr class="rotta">
+                <td>leggi(1)</td>
+                <td>presente</td>
+                <td>assente → fallimento</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          E lo shrinking vale anche qui, il che è quasi magico: da una sequenza
+          generata di quaranta operazioni la libreria riduce fino alle sei righe
+          della tabella, eliminando ogni mossa che non serve al fallimento. Ti
+          consegna un caso di test scritto meglio di come l'avresti scritto tu.
+        </p>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            In JavaScript la stessa idea si scrive con
+            <code>fc.commands</code> e <code>fc.modelRun</code>: ogni comando è
+            un oggetto con <code>check</code> (la precondizione: questa mossa è
+            giocabile adesso?), <code>run</code> (esegue sul sistema reale e
+            aggiorna il modello) e <code>toString</code>, che serve a stampare
+            la sequenza in modo leggibile nel report. Il vocabolario cambia —
+            <em>command</em> invece di <em>rule</em> — ma l'impianto è identico.
+          </p>
+        </aside>
+
+        <h2>Quando non conviene, e il prezzo che nessuno dichiara</h2>
+
+        <p>
+          Le tecniche vendute come sempre-vincenti hanno un problema di
+          credibilità, quindi mettiamo giù i costi con onestà.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo"
+              >Passare dai test a esempi ai test a proprietà</span
+            >
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Copertura di casi che non avresti immaginato: vuoti, estremi,
+                  duplicati, Unicode
+                </li>
+                <li>
+                  Controesempi minimi: la diagnosi arriva quasi gratis insieme
+                  al fallimento
+                </li>
+                <li>
+                  Il test documenta il <em>contratto</em>, non tre casi
+                  particolari — e sopravvive al rifacimento dell'implementazione
+                </li>
+                <li>
+                  Una proprietà difficile da scrivere è quasi sempre il sintomo
+                  di un'API confusa: la tecnica è anche uno strumento di
+                  progettazione
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Tempo di CPU: centinaia di esecuzioni per test si sentono, in
+                  una suite grande
+                </li>
+                <li>
+                  Leggibilità immediata: un esempio si capisce a colpo d'occhio,
+                  una proprietà va ragionata
+                </li>
+                <li>
+                  Il rischio dell'intermittenza, se non gestisci database, seed
+                  e <code>@example</code>
+                </li>
+                <li>
+                  Un costo di apprendimento vero: pensare per invarianti è una
+                  competenza, non un'API da imparare
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <p>
+          Ci sono poi i casi in cui è semplicemente lo strumento sbagliato. Se
+          la logica è un elenco di regole arbitrarie decise da qualcuno — «l'IVA
+          su questa categoria è al 4% tranne che in questi tre casi» — non
+          esistono invarianti da scoprire, esistono solo esempi da verificare, e
+          un test a esempi è la risposta corretta. Se il codice fa soprattutto
+          orchestrazione (chiama tre servizi e inoltra il risultato), la
+          proprietà interessante non c'è. E se ogni singola esecuzione tocca il
+          database o la rete, moltiplicare per duecento un test da mezzo secondo
+          fa cento secondi: quel codice si testa a proprietà solo dopo averlo
+          separato dalla sua infrastruttura.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Proprietà vere ma inutili</span>
+          </h4>
+          <p>
+            <code>assert risultato is not None</code> è una proprietà: passa
+            sempre, non trova mai niente, e regala la sensazione confortante di
+            avere un test. Una proprietà utile dev'essere
+            <em>falsificabile in modo interessante</em>. Il controllo pratico è
+            brutale ma infallibile:
+            <strong>guasta di proposito l'implementazione</strong> — inverti un
+            segno, cambia un <code>&lt;</code> in <code>&lt;=</code>, salta
+            l'ultimo elemento di un ciclo — e verifica che il test fallisca. Se
+            resta verde, quella proprietà non sta sorvegliando niente. È lo
+            stesso principio del mutation testing, applicato a mano e in dieci
+            secondi.
+          </p>
+        </aside>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Dopo l'articolo del 1999 sul QuickCheck di Haskell, John Hughes
+            fondò una società, Quviq, per venderne una versione Erlang
+            all'industria. Il caso che fece parlare fu l'AUTOSAR, lo standard
+            delle centraline automobilistiche: partendo dalla specifica scritta,
+            il gruppo generò sequenze di chiamate ai moduli di comunicazione di
+            diversi fornitori e trovò decine di difetti — molti dei quali non
+            erano bug del codice ma
+            <em>ambiguità della specifica stessa</em>, punti in cui due
+            fornitori avevano letto la stessa frase in due modi diversi. Il
+            valore non fu nemmeno tanto trovare i bug, quanto scoprire che la
+            specifica non diceva ciò che i suoi autori credevano.
+          </p>
+          <p>
+            La seconda svolta arriva dal mondo Python: Hypothesis, di David
+            MacIver, abbandona lo shrinking per tipo in favore della riduzione
+            della sequenza di scelte interne. È il motivo per cui oggi lo
+            shrinking «funziona e basta» in quasi tutte le librerie moderne, e
+            per cui la tecnica è uscita dalla nicchia funzionale in cui era
+            nata.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Un test a esempi verifica le ipotesi che avevi già in testa: i bug
+            stanno dove quelle ipotesi non sono arrivate.
+          </li>
+          <li>
+            Le proprietà utili sono quattro famiglie — andata e ritorno,
+            invarianti e relazioni metamorfiche, oracolo lento di riferimento,
+            idempotenza — e vanno passate in rassegna come una lista della
+            spesa.
+          </li>
+          <li>
+            La proprietà dev'essere <em>più debole</em> del risultato esatto: se
+            ricalcola l'implementazione, non verifica nulla.
+          </li>
+          <li>
+            Lo shrinking è l'invenzione che rende usabile la casualità:
+            trasforma un controesempio illeggibile nella causa del difetto.
+          </li>
+          <li>
+            I generatori sono truccati verso gli estremi apposta; filtra solo
+            per esclusioni rare e costruisci per tutto il resto.
+          </li>
+          <li>
+            Ogni caso trovato dalla generazione va promosso a
+            <code>@example</code> nel codice: è così che la suite non diventa
+            intermittente.
+          </li>
+          <li>
+            Con il testing stateful si generano sequenze di operazioni contro un
+            modello ovvio: è lì che si trovano i bug che dipendono dall'ordine.
+          </li>
+          <li>
+            Se guasti l'implementazione di proposito e il test resta verde, la
+            proprietà non stava sorvegliando niente.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >Mutation testing: chi controlla i controllori</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Fuzzing guidato dalla copertura: la stessa idea, dal lato della
+              sicurezza</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
