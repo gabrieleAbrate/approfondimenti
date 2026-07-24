@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Approfondimenti</title>
+    <link rel="stylesheet" href="assets/lezioni.css" />
+    <link rel="stylesheet" href="assets/index.css" />
+  </head>
+
+  <body>
+    <div class="pagina indice">
+      <header class="intestazione">
+        <h1>Approfondimenti</h1>
+        <p class="dichiarazione">
+          Il divario fra come un concetto viene insegnato e come lo si usa per
+          lavorare. Una lezione per volta.
+        </p>
+        <p class="conteggio"><span id="conteggio">0 lezioni</span></p>
+      </header>
+
+      <div class="filtri">
+        <div class="pillole">
+          <button class="pillola" data-area="tutte" aria-pressed="true">
+            tutte
+          </button>
+          <button class="pillola" data-area="fondamenti" aria-pressed="false">
+            fondamenti
+          </button>
+          <button class="pillola" data-area="linguaggi" aria-pressed="false">
+            linguaggi
+          </button>
+          <button class="pillola" data-area="ingegneria" aria-pressed="false">
+            ingegneria
+          </button>
+          <button class="pillola" data-area="sistemi" aria-pressed="false">
+            sistemi
+          </button>
+          <button
+            class="pillola"
+            data-area="dati-sicurezza"
+            aria-pressed="false"
+          >
+            dati e sicurezza
+          </button>
+          <button class="pillola" data-area="mestiere" aria-pressed="false">
+            mestiere
+          </button>
+        </div>
+        <input
+          class="ricerca"
+          id="ricerca"
+          type="search"
+          placeholder="cerca fra titoli, sommari e tag…"
+          aria-label="Cerca fra le lezioni"
+        />
+      </div>
+
+      <!-- ======================= ELENCO =======================
+
+       Per aggiungere una lezione basta incollare un <li> nella sezione
+       dell'area giusta, in cima (le più recenti stanno sopra). Le sezioni
+       vuote si nascondono da sole, così non c'è altro da toccare.
+
+       Il modello di riga — i dati sono gli stessi del blocco "meta" della
+       pagina della lezione:
+
+       <li class="lezione" data-area="fondamenti" data-tag="reti sistemi">
+         <a class="riga" href="1-fondamenti/07-consistent-hashing.html">
+           <span class="numero">07</span>
+           <span>
+             <span class="titolo">Consistent hashing</span>
+             <span class="sommario">Perché il modulo crolla quando i nodi entrano ed escono dal cluster.</span>
+             <span class="tag-lista">
+               <span class="tag">reti</span>
+               <span class="tag">sistemi</span>
+             </span>
+           </span>
+           <span class="data">23 lug 2026</span>
+         </a>
+       </li>
+  -->
+
+      <div id="elenco">
+        <section class="area" data-area="fondamenti">
+          <h2>Fondamenti</h2>
+          <ol class="lezioni"></ol>
+        </section>
+
+        <section class="area" data-area="linguaggi">
+          <h2>Linguaggi</h2>
+          <ol class="lezioni"></ol>
+        </section>
+
+        <section class="area" data-area="ingegneria">
+          <h2>Ingegneria</h2>
+          <ol class="lezioni"></ol>
+        </section>
+
+        <section class="area" data-area="sistemi">
+          <h2>Sistemi</h2>
+          <ol class="lezioni">
+            <li class="lezione" data-area="sistemi" data-tag="performance profiling observability tool">
+              <a class="riga" href="4-sistemi/01-come-mente-un-profiler.html">
+                <span class="numero">01</span>
+                <span>
+                  <span class="titolo">Come mente un profiler</span>
+                  <span class="sommario">Campionamento contro strumentazione, lo stack unwinding, l'observer effect e come si legge davvero un flame graph.</span>
+                  <span class="tag-lista">
+                    <span class="tag">performance</span>
+                    <span class="tag">profiling</span>
+                    <span class="tag">observability</span>
+                  </span>
+                </span>
+                <span class="data">23 lug 2026</span>
+              </a>
+            </li>
+          </ol>
+        </section>
+
+        <section class="area" data-area="dati-sicurezza">
+          <h2>Dati e sicurezza</h2>
+          <ol class="lezioni"></ol>
+        </section>
+
+        <section class="area" data-area="mestiere">
+          <h2>Mestiere</h2>
+          <ol class="lezioni"></ol>
+        </section>
+      </div>
+
+      <p class="vuoto vuoto--ricerca">
+        Nessuna lezione corrisponde. Prova con meno parole, o torna a
+        <strong>tutte</strong>.
+      </p>
+
+      <!-- Sparisce da solo appena esiste la prima lezione. -->
+      <div class="vuoto vuoto--collana">
+        <p>
+          La collana è ancora vuota: qui compariranno le lezioni, raggruppate
+          per area.
+        </p>
+        <p>
+          La prima nasce da <code>/lezione</code> — tre proposte fra cui
+          scegliere, poi la pagina. L'impalcatura è già pronta:
+          <code>assets/lezioni.css</code> è il foglio comune di tutta la
+          collana, <code>MODELLO-LEZIONE.html</code> il calco da copiare.
+        </p>
+      </div>
+
+      <footer class="piede">
+        Approfondimenti · <a href="MODELLO-LEZIONE.html">modello di lezione</a>
+      </footer>
+    </div>
+
+    <script src="assets/index.js"></script>
+  </body>
+</html>

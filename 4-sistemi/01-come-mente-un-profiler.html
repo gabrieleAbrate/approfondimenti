@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Come mente un profiler · Approfondimenti</title>
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 1,
+        "titolo": "Come mente un profiler",
+        "sottotitolo": "Campionamento, strumentazione e il costo di guardare",
+        "area": "sistemi",
+        "tag": ["performance", "profiling", "observability", "tool"],
+        "data": "2026-07-23",
+        "minuti": 18,
+        "sommario": "Un profiler non è una lente neutra: come raccoglie i dati decide cosa puoi credergli. Campionamento contro strumentazione, lo stack unwinding e il ritorno dei frame pointer, l'observer effect, e come si legge davvero un flame graph."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Flame graph schematico: barre proporzionali, costruite con la griglia. */
+      .flame {
+        font-family: var(--sans);
+        font-size: 12px;
+      }
+      .flame .livello {
+        display: flex;
+        gap: 2px;
+        margin-bottom: 2px;
+      }
+      .flame .frame {
+        padding: 5px 8px;
+        border-radius: 3px;
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.2;
+      }
+      .flame .vuoto {
+        background: transparent;
+      }
+      .flame .c1 {
+        background: #b4523a;
+      }
+      .flame .c2 {
+        background: #c2703a;
+      }
+      .flame .c3 {
+        background: #a8632e;
+      }
+      .flame .c4 {
+        background: #9c4a3c;
+      }
+      .flame .c5 {
+        background: #c25a2e;
+      }
+      .flame .self {
+        outline: 2px solid var(--testo);
+        outline-offset: 1px;
+      }
+
+      /* Riga a due colonne per contrapporre wall-clock e CPU time. */
+      @media (min-width: 560px) {
+        .due-tempi {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: var(--s3);
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Sistemi ·
+          <span class="numero">Lezione 01</span>
+        </p>
+
+        <h1>Come mente un profiler</h1>
+
+        <p class="sottotitolo">
+          Campionamento, strumentazione e il costo di guardare
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-23">23 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>18 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">performance</span>
+          <span class="tag">profiling</span>
+          <span class="tag">observability</span>
+        </p>
+      </header>
+
+      <div class="cappello">
+        <p>
+          All'università «complessità» vuol dire notazione asintotica:
+          <em>O(n log n)</em> batte <em>O(n²)</em> e la discussione finisce lì.
+          Ma quando un programma vero è lento, la causa quasi mai è l'ordine di
+          grandezza dell'algoritmo — è un <code>malloc</code> in un ciclo caldo,
+          una cache che manca, una serializzazione JSON che nessuno sospettava.
+          Per trovarla si usa un <dfn>profiler</dfn>.
+        </p>
+        <p>
+          Il punto di questa lezione è che un profiler
+          <strong>non è una lente neutra</strong>. Il modo in cui raccoglie i
+          dati — campionando ogni tanto o contando ogni chiamata — decide che
+          cosa puoi credergli e che cosa è un artefatto dello strumento. Chi lo
+          sa distinguere trova il collo di bottiglia; chi non lo sa ottimizza
+          fantasmi.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <h2>Perché l'O-grande non basta e serve un profiler</h2>
+
+        <p>
+          L'analisi asintotica risponde a una domanda sola: come cresce il tempo
+          al crescere dell'input. È preziosa per scegliere un algoritmo, ma su
+          un input di dimensione fissa — la richiesta HTTP che stai servendo
+          adesso — dice pochissimo. Due funzioni entrambe <em>O(n)</em> possono
+          avere tempi reali diversi di due ordini di grandezza per via di
+          costanti che la notazione butta via: accessi in memoria non contigui,
+          branch mal predetti, allocazioni, chiamate di sistema.
+        </p>
+
+        <p>
+          Peggio: la nostra intuizione su <em>dove</em> sta il tempo è quasi
+          sempre sbagliata. Il senso comune del mestiere lo riassume in una
+          regola dura — «non indovinare, misura» — proprio perché generazioni di
+          programmatori hanno ottimizzato con cura la funzione sbagliata. Il
+          profiler serve a questo: sostituire l'intuizione con una misura di
+          dove il programma passa davvero il suo tempo.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Un servizio risponde in 200 ms e tutti sospettano il database. Il
+            profiler mostra che la query prende 15 ms: gli altri 180 ms se ne
+            vanno a serializzare la risposta in JSON, perché una libreria
+            riflette su ogni campo con reflection a ogni chiamata. Nessuno
+            avrebbe guardato lì — la serializzazione «è gratis». Non lo era.
+          </p>
+        </div>
+
+        <p>
+          Ma prima di credere al profiler bisogna sapere come ha ottenuto quei
+          numeri. E qui si aprono due filosofie opposte.
+        </p>
+
+        <h2>Due filosofie: campionare o strumentare</h2>
+
+        <p>
+          Ci sono due modi radicalmente diversi di scoprire dove un programma
+          passa il tempo, e la differenza fra loro è la cosa più importante di
+          tutta la lezione.
+        </p>
+
+        <h3>La strumentazione conta ogni cosa</h3>
+
+        <p>
+          Un <dfn>profiler a strumentazione</dfn> inserisce codice di misura
+          all'ingresso e all'uscita di ogni funzione. A ogni chiamata registra
+          un contatore e legge l'orologio; alla fine sa
+          <em>esattamente</em> quante volte ogni funzione è stata chiamata e
+          quanto tempo cumulativo ha richiesto. Lo storico <code>gprof</code> lo
+          fa chiedendo al compilatore (opzione <code>-pg</code>) di inserire una
+          chiamata nascosta a <code>mcount</code> all'inizio di ogni funzione;
+          <code>callgrind</code> di Valgrind arriva a simulare l'esecuzione
+          istruzione per istruzione.
+        </p>
+
+        <p>
+          Il pregio è la <strong>precisione dei conteggi</strong>: sai che
+          <code>parse()</code> è stata chiamata 4 812 391 volte, non «circa
+          cinque milioni». Il difetto è che misurare ogni chiamata costa, e quel
+          costo cambia ciò che stai misurando — ci torniamo fra due sezioni,
+          perché è la trappola più insidiosa.
+        </p>
+
+        <h3>Il campionamento guarda ogni tanto</h3>
+
+        <p>
+          Un <dfn>profiler a campionamento</dfn> (o statistico) fa l'opposto:
+          non tocca il programma, lo lascia correre a piena velocità e lo
+          interrompe a intervalli regolari — diciamo 99 volte al secondo — per
+          fotografare che cosa sta eseguendo in quell'istante, cioè lo
+          <em>stack</em> delle chiamate attive. Non sa quante volte una funzione
+          è stata chiamata; sa in quale frazione delle fotografie compariva.
+        </p>
+
+        <p>
+          Qui sta il salto concettuale:
+          <strong
+            >la frazione di campioni in cui una funzione appare è una stima
+            della frazione di tempo che il programma passa lì dentro</strong
+          >. È statistica pura — lo stesso principio di un sondaggio. Non
+          intervisti tutti gli elettori, ne intervisti un campione e stimi. Se
+          su 10 000 fotografie la funzione <code>compress()</code> compare in 3
+          200, sta consumando circa il 32% del tempo di CPU, con un margine di
+          incertezza che si stringe man mano che i campioni aumentano.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>Perché <span class="titolo">99 hertz e non 100</span></h4>
+          <p>
+            I profiler campionano a frequenze dispari e «scomode» — 99 Hz, 997
+            Hz — non per capriccio. Se campioni a 100 Hz esatti e nel programma
+            c'è un'attività periodica anch'essa a 100 Hz (un timer, un frame di
+            rendering, un tick di scheduler), rischi di fotografare sempre lo
+            <em>stesso</em> punto del ciclo: il campionamento va in
+            <em>lockstep</em> con l'evento e restituisce un ritratto
+            sistematicamente distorto. Una frequenza dispari e non divisibile
+            rompe la sincronia e rende i campioni di nuovo indipendenti
+            dall'attività osservata.
+          </p>
+        </aside>
+
+        <p>
+          Il compromesso fra i due approcci è netto, e vale la pena vederlo in
+          colonna.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">Campionamento contro strumentazione</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Campionamento</h5>
+              <ul>
+                <li>
+                  Overhead basso e <em>regolabile</em>: alzi o abbassi la
+                  frequenza
+                </li>
+                <li>Gira su codice non modificato, anche in produzione</li>
+                <li>Vede l'intero stack, comprese librerie e kernel</li>
+                <li>Costo indipendente da quante chiamate fa il programma</li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Strumentazione</h5>
+              <ul>
+                <li>Conteggi esatti di chiamate e tempi per funzione</li>
+                <li>Cattura anche funzioni brevissime ma frequenti</li>
+                <li>
+                  Overhead alto e <em>proporzionale</em> al numero di chiamate
+                </li>
+                <li>Distorce i tempi e disattiva l'inlining del compilatore</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <p>
+          Per questo, oggi, il profiling di codice in esecuzione — soprattutto
+          in produzione — è quasi sempre a campionamento. La strumentazione
+          resta preziosa quando servono i conteggi esatti o quando si analizza
+          un pezzo piccolo e circoscritto. Ma il campionamento nasconde una
+          difficoltà tecnica tutta sua: per fotografare lo stack, bisogna prima
+          saperlo ricostruire.
+        </p>
+
+        <h2>Il problema nascosto: ricostruire lo stack</h2>
+
+        <p>
+          Quando il profiler interrompe il programma, ha in mano un solo
+          indirizzo: quello dell'istruzione in esecuzione (il
+          <em>program counter</em>). Ma sapere che sei dentro
+          <code>memcpy</code> è quasi inutile: <code>memcpy</code> lo chiamano
+          tutti. Serve la <strong>catena delle chiamate</strong> — chi ha
+          chiamato chi fino ad arrivare lì — ed è quella che rende un campione
+          informativo. Ricostruirla si chiama <dfn>stack unwinding</dfn>, e non
+          è affatto gratis.
+        </p>
+
+        <p>
+          Il modo classico si appoggia al <dfn>frame pointer</dfn>: un registro
+          (su x86-64 è <code>RBP</code>) che per convenzione punta alla base del
+          frame della funzione corrente, e in quel frame è salvato il frame
+          pointer del chiamante. Ne risulta una lista concatenata che risale lo
+          stack: leggi <code>RBP</code>, trovi il frame precedente e l'indirizzo
+          di ritorno, salti indietro, ripeti. Poche istruzioni per fotogramma,
+          adattissime a un campionamento veloce.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Per vent'anni i frame pointer erano spariti</span
+            >
+          </h4>
+          <p>
+            Mantenere <code>RBP</code> come frame pointer costa: sono due-tre
+            istruzioni a ogni chiamata e, soprattutto, «brucia» un registro che
+            potrebbe contenere dati. Su x86-32, che di registri generici ne
+            aveva solo otto, era un lusso — così i compilatori adottarono
+            <code>-fomit-frame-pointer</code> come default con l'ottimizzazione:
+            il registro tornava libero, il codice più veloce, ma la catena per
+            l'unwinding svaniva. Per anni profilare uno stack a piena profondità
+            sulle distribuzioni Linux standard è stato una lotta, perché quasi
+            tutto il software di sistema era compilato senza frame pointer.
+          </p>
+        </aside>
+
+        <p>
+          Senza frame pointer restano due alternative, entrambe con un prezzo.
+          La prima sono le
+          <strong>tabelle DWARF</strong> (<code>.eh_frame</code>): metadati che
+          il compilatore emette per descrivere, per ogni indirizzo, come
+          risalire lo stack. Sono precise e non costano registri, ma
+          interpretarle a ogni campione è pesante e richiede di avere i simboli
+          di debug a portata. La seconda è l'hardware: <dfn>LBR</dfn> (Last
+          Branch Record), buffer del processore che ricordano gli ultimi salti —
+          velocissimi, ma limitati a una manciata di livelli di profondità
+          (tipicamente fino a 32).
+        </p>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            La ruota ha girato. Nel 2022–2023 Fedora, poi Ubuntu con la 24.04
+            LTS, hanno deciso di
+            <strong
+              >ricompilare quasi tutti i pacchetti con i frame pointer
+              riabilitati</strong
+            >
+            di default sulle piattaforme a 64 bit — dove i registri sono sedici
+            e l'overhead misurato è tipicamente sotto l'1%, spesso
+            indistinguibile da zero. L'unica eccezione notevole resta
+            l'interprete Python, dove l'impatto era abbastanza alto da lasciarlo
+            com'era finché non fosse sistemato. Brendan Gregg ha salutato la
+            svolta con un articolo intitolato, appunto, «The Return of the Frame
+            Pointers»: un caso raro in cui l'ecosistema baratta consapevolmente
+            una briciola di velocità di tutti in cambio della possibilità di
+            capire perché il software è lento.
+          </p>
+        </aside>
+
+        <p>
+          La morale pratica: se profili su una distribuzione recente, con
+          <code>perf</code> e i frame pointer di serie l'unwinding «funziona e
+          basta». Su sistemi più vecchi, o quando gli stack risultano tronchi e
+          pieni di <code>[unknown]</code>, quasi sempre il colpevole è un
+          unwinding che non trova la strada.
+        </p>
+
+        <h2>L'observer effect: il costo di guardare</h2>
+
+        <p>
+          Ecco il punto da cui prende il titolo la lezione. Misurare un
+          programma <em>cambia</em> il programma, e più la misura è invasiva più
+          il ritratto si deforma. È l'equivalente informatico dell'osservatore
+          che, guardando, altera l'osservato.
+        </p>
+
+        <p>
+          Il caso da manuale è la strumentazione. Immagina una funzione
+          minuscola — poche istruzioni — chiamata dieci milioni di volte in un
+          ciclo. È perfetta candidata all'<em>inlining</em>: il compilatore la
+          fonde nel chiamante e sparisce come funzione a sé. Ma compilando con
+          <code>-pg</code> per <code>gprof</code>, ogni chiamata deve passare
+          per <code>mcount</code>: l'inlining salta, e il codice di misura per
+          una funzione da tre istruzioni può costare più delle tre istruzioni
+          stesse. Il profiler ti dirà che quella funzione è caldissima — ma è
+          caldissima <em>perché la stai misurando</em>. In un'esecuzione normale
+          non esisteva nemmeno.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Il safepoint bias dei profiler «sicuri»</span>
+          </h4>
+          <p>
+            Non è solo un problema del vecchio <code>gprof</code>. Molti
+            profiler per JVM, per raccogliere uno stack in sicurezza, aspettano
+            che il thread raggiunga un <em>safepoint</em> — un punto in cui lo
+            stato è consistente. Ma i safepoint non sono distribuiti a caso: il
+            compilatore ne mette meno nei loop stretti e ottimizzati. Risultato:
+            il profiler campiona <strong>sistematicamente</strong> dove è comodo
+            fermarsi, non dove il tempo viene speso, e può indicare la funzione
+            sbagliata in modo ripetibile. Uno studio ormai classico del 2010
+            (Mytkowicz e colleghi, «Evaluating the Accuracy of Java Profilers»)
+            mostrò che quattro profiler diversi, sullo stesso programma,
+            indicavano quattro colli di bottiglia diversi. Da lì nacquero
+            profiler come async-profiler, che aggirano i safepoint.
+          </p>
+        </aside>
+
+        <p>
+          Il campionamento non è immune, ma la sua distorsione è più gentile e,
+          soprattutto, <strong>controllabile</strong>: abbassando la frequenza
+          riduci l'overhead a piacere, al prezzo di più rumore statistico. È il
+          motivo di fondo per cui ha vinto come approccio di default. Con la
+          strumentazione, il costo te lo detta il programma — se fa un miliardo
+          di chiamate, paghi per un miliardo di misure.
+        </p>
+
+        <h2>Leggere un flame graph senza farsi ingannare</h2>
+
+        <p>
+          Un campionamento produce migliaia di stack. Guardarli a uno a uno è
+          impossibile, e una lista «funzione → percentuale» perde la struttura
+          delle chiamate. La visualizzazione che ha risolto il problema è il
+          <dfn>flame graph</dfn>, inventato da Brendan Gregg nel 2011: tutti gli
+          stack raccolti, fusi in un unico diagramma.
+        </p>
+
+        <p>
+          Si legge così: ogni rettangolo è una funzione;
+          <strong
+            >la larghezza è la frazione di campioni in cui quella funzione era
+            sullo stack</strong
+          >, quindi il tempo passato lì dentro (sé stessa più tutto ciò che ha
+          chiamato). L'asse verticale è la profondità: una funzione poggia sopra
+          il suo chiamante. Più una torre è alta, più è profonda la catena; più
+          un blocco è largo, più tempo consuma.
+        </p>
+
+        <figure>
+          <div
+            class="flame"
+            role="img"
+            aria-label="Flame graph schematico: alla base main occupa tutta la larghezza; sopra, handle_request occupa la maggior parte; sopra ancora, serialize_json è il blocco più largo e domina il tempo."
+          >
+            <div class="livello">
+              <div class="frame c5" style="flex: 0 0 62%">
+                serialize_json
+                <span style="opacity: 0.8">(evidenziata: 62%)</span>
+              </div>
+              <div class="frame vuoto" style="flex: 0 0 8%"></div>
+              <div class="frame c3" style="flex: 0 0 22%">db_query</div>
+            </div>
+            <div class="livello">
+              <div class="frame c2" style="flex: 0 0 70%">handle_request</div>
+              <div class="frame vuoto" style="flex: 0 0 22%"></div>
+            </div>
+            <div class="livello">
+              <div class="frame c1" style="flex: 0 0 92%">main</div>
+            </div>
+          </div>
+          <figcaption>
+            Un flame graph si legge dal basso verso l'alto. Qui
+            <code>serialize_json</code> è il blocco più largo: è il collo di
+            bottiglia. La lettura è per <em>larghezza</em>, non per altezza —
+            una torre alta e sottile è profonda ma veloce.
+          </figcaption>
+        </figure>
+
+        <p>
+          Le due letture sbagliate più comuni meritano di stare in chiaro,
+          perché tradiscono chiunque non ci sia stato avvisato.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >L'asse orizzontale non è il tempo che scorre</span
+            >
+          </h4>
+          <p>
+            Sembra una timeline — sinistra «prima», destra «dopo» — e non lo è.
+            Le funzioni sull'asse x sono ordinate alfabeticamente, solo per
+            accorpare i blocchi uguali e renderli larghi. Un flame graph
+            <em>non</em> ti dice in che ordine sono successe le cose nel tempo:
+            ti dice quanto tempo <em>totale</em>, aggregato su tutta
+            l'esecuzione. Per la sequenza temporale servono altri strumenti (un
+            <em>trace</em>). Confondere i due è l'errore numero uno di chi ne
+            legge uno per la prima volta.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Il blocco largo in cima non è «il colpevole»</span
+            >
+          </h4>
+          <p>
+            La larghezza di una funzione include
+            <strong>tutto ciò che chiama</strong> (il tempo <em>totale</em>).
+            Una funzione può essere larghissima solo perché delega a figli
+            lenti, pur non facendo quasi nulla di suo. Quello che vuoi
+            ottimizzare è il tempo <em>self</em>: il lavoro svolto dalla
+            funzione in proprio, che nel flame graph corrisponde alla parte di
+            un blocco <em>non coperta</em> da figli sopra di lei — le «punte» in
+            cima alle torri. Cerca i plateau larghi in cima, non i blocchi
+            larghi in fondo: quelli in fondo (come <code>main</code>) sono
+            larghi per forza.
+          </p>
+        </aside>
+
+        <h2>On-CPU e off-CPU: il tempo che il profiler non vede</h2>
+
+        <p>
+          Un profiler di CPU campiona i thread <em>mentre girano</em> su un
+          core. Ne segue una conseguenza che spiazza: tutto il tempo in cui il
+          programma <strong>non</strong> è sulla CPU — bloccato in attesa di un
+          disco, di una risposta di rete, di un lock tenuto da un altro thread —
+          semplicemente non compare. Se la tua richiesta da 200 ms ne passa 190
+          ferma ad aspettare il database, un profiler on-CPU ti mostrerà i 10 ms
+          di calcolo e tacerà sui 190. Concluderai che «il codice è
+          velocissimo», ed è vero: è il codice a essere veloce, è l'<em
+            >attesa</em
+          >
+          a essere lenta.
+        </p>
+
+        <div class="due-tempi">
+          <div>
+            <p>
+              <strong>Wall-clock time</strong> — il tempo dell'orologio da
+              parete, quello che l'utente percepisce. Include le attese. È ciò
+              che vuoi ridurre.
+            </p>
+          </div>
+          <div>
+            <p>
+              <strong>CPU time</strong> — il tempo in cui il thread ha davvero
+              occupato un core. È ciò che un profiler on-CPU misura. Può essere
+              molto minore del wall-clock.
+            </p>
+          </div>
+        </div>
+
+        <p>
+          La cura è sapere quale domanda stai facendo. Se il programma è
+          <em>CPU-bound</em> (satura i core, come una compressione o un calcolo
+          numerico), un profiler on-CPU è perfetto. Se è
+          <em>latency-bound</em> (passa il tempo ad aspettare), ti serve l'<dfn
+            >off-CPU profiling</dfn
+          >: si campiona quando il thread viene messo a dormire dallo scheduler
+          e si registra <em>perché</em> e per quanto. È esattamente qui che gli
+          strumenti moderni basati su eBPF hanno cambiato le regole del gioco.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica <span class="titolo">Con che cosa lo fai davvero</span>
+          </h4>
+          <p>
+            Lo strumento base su Linux è <code>perf</code>:
+            <code>perf record -F 99 -g ./programma</code> campiona a 99 Hz con
+            gli stack, <code>perf report</code> o un flame graph per leggerlo.
+            Per linguaggi specifici: <code>async-profiler</code> per la JVM
+            (niente safepoint bias), <code>py-spy</code> per Python (campiona un
+            processo <em>dall'esterno</em>, senza modificarlo né fermarlo),
+            <code>pprof</code> integrato in Go. E per la produzione è nato il
+            <dfn>continuous profiling</dfn>: agenti basati su eBPF —
+            <strong>Parca</strong> di Polar Signals,
+            <strong>Pyroscope</strong> passato a Grafana — che campionano
+            <em>l'intera macchina</em> a basso overhead in permanenza, senza
+            toccare le applicazioni. Non profili più «quando c'è un problema»:
+            hai sempre lo storico e puoi tornare indietro a guardare com'era il
+            sistema durante l'incidente di ieri notte. È qui che il ritorno dei
+            frame pointer conta di più: rende l'unwinding via eBPF affidabile su
+            tutto il parco software.
+          </p>
+        </aside>
+
+        <h2>Un metodo per non ottimizzare fantasmi</h2>
+
+        <p>
+          Messe insieme, le insidie viste suggeriscono una piccola disciplina.
+          Non è burocrazia: ognuno di questi passi evita un errore che fa
+          perdere pomeriggi.
+        </p>
+
+        <aside class="box box--nota">
+          <h4>
+            Nota
+            <span class="titolo">Prima di credere a un profilo, chiediti</span>
+          </h4>
+          <ul>
+            <li>
+              <strong>Sto profilando codice ottimizzato?</strong> Profilare una
+              build di debug (<code>-O0</code>) misura codice che non spedirai
+              mai: l'inlining e le ottimizzazioni cambiano completamente la
+              mappa dei tempi.
+            </li>
+            <li>
+              <strong>Ho abbastanza campioni?</strong> Con poche centinaia di
+              fotografie, le differenze fra funzioni sono rumore statistico. Un
+              profilo affidabile ne vuole migliaia.
+            </li>
+            <li>
+              <strong>È CPU-bound o sta aspettando?</strong> Se il wall-clock è
+              molto maggiore del CPU time, un profiler on-CPU sta guardando
+              dalla parte sbagliata: ti serve l'off-CPU.
+            </li>
+            <li>
+              <strong>Sto guardando il self time o il total?</strong> Ottimizza
+              dove il lavoro viene davvero fatto, non i blocchi larghi che si
+              limitano a delegare.
+            </li>
+            <li>
+              <strong>Gli stack sono interi?</strong> Righe
+              <code>[unknown]</code> o stack tronchi significano unwinding
+              fallito: i numeri sopra sono inaffidabili finché non lo sistemi.
+            </li>
+          </ul>
+        </aside>
+
+        <p>
+          Il filo che lega tutto è uno solo: un profiler è uno strumento di
+          misura, e come ogni strumento ha un principio di funzionamento, una
+          risoluzione e una distorsione. Sapere <em>come</em> ottiene i numeri è
+          ciò che separa il leggere un profilo dal credergli sulla parola. La
+          regola resta «non indovinare, misura» — con l'aggiunta, ora, di «e
+          sappi che cosa stai misurando».
+        </p>
+      </main>
+
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            L'analisi asintotica sceglie l'algoritmo; il profiler trova dove va
+            il tempo su un input reale, che quasi mai è dove immagini.
+          </li>
+          <li>
+            <strong>Strumentazione</strong>: conta ogni chiamata, conteggi
+            esatti, overhead alto e proporzionale alle chiamate, distorce i
+            tempi. <strong>Campionamento</strong>: fotografa lo stack ogni
+            tanto, è statistico, overhead basso e regolabile — oggi il default.
+          </li>
+          <li>
+            Per fotografare uno stack bisogna ricostruirlo (unwinding): i frame
+            pointer lo rendono facile e veloce, ed è per questo che le distro
+            sono tornate ad abilitarli di default.
+          </li>
+          <li>
+            Misurare cambia il misurato: la strumentazione può rendere «caldi»
+            pezzi che l'inlining avrebbe fatto sparire; certi profiler
+            campionano dove è comodo fermarsi (safepoint bias), non dove sta il
+            tempo.
+          </li>
+          <li>
+            In un flame graph la <em>larghezza</em> è il tempo, l'asse
+            orizzontale <em>non</em> è una timeline, e ciò che ottimizzi è il
+            <em>self</em> time in cima, non i blocchi larghi in fondo.
+          </li>
+          <li>
+            Un profiler on-CPU non vede le attese: se il programma è
+            latency-bound, servono wall-clock e off-CPU profiling.
+          </li>
+        </ul>
+      </section>
+
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >La gerarchia di memoria: perché una cache miss costa come cento
+              istruzioni</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >eBPF: eseguire codice nel kernel in sicurezza, e perché ha
+              cambiato l'observability</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>

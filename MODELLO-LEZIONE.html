@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Modello di lezione · Approfondimenti</title>
+
+    <!-- ATTENZIONE ai percorsi: questo file sta nella radice, quindi "assets/…".
+     Una lezione vera sta in una cartella d'area e usa "../assets/lezioni.css". -->
+    <link rel="stylesheet" href="assets/lezioni.css" />
+
+    <!-- Metadati: unico punto di verità. Gli stessi dati finiscono nella riga
+     dell'index.html. Le aree ammesse: fondamenti, linguaggi, ingegneria,
+     sistemi, dati-sicurezza, mestiere. -->
+    <script type="application/json" id="meta">
+      {
+        "numero": 0,
+        "titolo": "Modello di lezione",
+        "sottotitolo": "Tutti i blocchi della collana, in una pagina sola",
+        "area": "fondamenti",
+        "tag": ["meta", "modello"],
+        "data": "2026-07-23",
+        "minuti": 5,
+        "sommario": "La pagina di riferimento da copiare per ogni nuova lezione: mostra ogni elemento previsto dal foglio di stile comune."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina.
+     Qui, e solo qui, va il CSS che serve a uno schema o a un diagramma
+     su misura di questa lezione. Il foglio comune si tocca soltanto quando
+     la stessa regola locale è comparsa in tre lezioni diverse. */
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="index.html">Approfondimenti</a> · Fondamenti ·
+          <span class="numero">Lezione 00</span>
+        </p>
+
+        <h1>Modello di lezione</h1>
+
+        <p class="sottotitolo">
+          Tutti i blocchi della collana, in una pagina sola
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-23">23 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>5 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">meta</span>
+          <span class="tag">modello</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO =================
+       3–4 frasi: di cosa si parla e perché vale la pena.
+       È il pezzo che decide se si continua a leggere: niente convenevoli,
+       si entra subito nel problema. -->
+      <div class="cappello">
+        <p>
+          Questa pagina non insegna niente: serve da calco. Contiene ogni
+          elemento previsto dal foglio di stile comune — titoli, esempi, box,
+          codice, figure, tabelle, riepilogo — così una lezione nuova si scrive
+          copiando questo file e sostituendo il contenuto, invece di ricostruire
+          a memoria le classi giuste.
+        </p>
+        <p>
+          Il testo d'esempio parla di <em>consistent hashing</em>, giusto per
+          avere frasi vere sotto gli occhi mentre si giudica la leggibilità.
+        </p>
+      </div>
+
+      <!-- ================= CORPO =================
+       Da 5 a 8 sezioni <h2>. Il numero lo mette il CSS: nell'HTML si scrive
+       solo il titolo, e spostare una sezione non costa una rinumerazione.
+       Ogni titolo dice COSA SI IMPARA, non l'argomento generico:
+         no  → "Introduzione all'hashing"
+         sì  → "Perché il modulo crolla quando cambia il numero di nodi" -->
+      <main class="corpo">
+        <h2>Perché il modulo crolla quando cambia il numero di nodi</h2>
+
+        <p>
+          Il modo ovvio di distribuire delle chiavi su <em>n</em> server è
+          <code>hash(chiave) % n</code>: costa una moltiplicazione e una
+          divisione, distribuisce in modo uniforme, e funziona benissimo finché
+          <em>n</em> non cambia mai. Il guaio è che <em>n</em> cambia sempre: un
+          nodo si aggiunge quando il traffico cresce, uno esce quando il disco
+          muore.
+        </p>
+
+        <p>
+          E quando <em>n</em> cambia, il modulo non sposta <em>una fetta</em> di
+          chiavi: le sposta quasi tutte. Con quattro nodi che diventano cinque,
+          la chiave che stava sul nodo <code>hash % 4 = 2</code> finisce su
+          <code>hash % 5 = ?</code>, e la risposta non ha alcun rapporto con la
+          precedente.
+        </p>
+
+        <!-- L'esempio concreto che accompagna ogni concetto. Un filetto sottile,
+         niente fondo colorato: fa parte del discorso, non lo interrompe. -->
+        <div class="esempio">
+          <p>
+            Con 4 nodi e 1000 chiavi, passare a 5 nodi rimescola circa l'80%
+            delle chiavi. Se ogni chiave è una voce di cache, l'80% delle
+            richieste va a vuoto tutte insieme: il database dietro riceve in
+            pochi secondi il traffico che normalmente vede in un'ora. È il
+            <dfn>cache stampede</dfn>, e ha fatto cadere più sistemi di quanti
+            ne abbia salvati il nodo aggiunto.
+          </p>
+        </div>
+
+        <!-- Il box "Perché": da dove nasce una soluzione, quale problema reale
+         l'ha fatta esistere. È il cuore di questa collana. -->
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Il consistent hashing nasce da un problema di cache, non di
+              database</span
+            >
+          </h4>
+          <p>
+            Nel 1997 un gruppo del MIT lavorava sulla distribuzione di pagine
+            web fra <em>proxy</em>: i browser dovevano concordare su quale proxy
+            tenesse una certa pagina, senza consultarsi e senza un coordinatore
+            centrale. Il vincolo non era la velocità della funzione di hash, era
+            che
+            <strong
+              >l'insieme dei proxy cambiava di continuo e nessuno aveva la lista
+              aggiornata</strong
+            >. Da quel vincolo nasce l'anello: se la posizione di una chiave
+            dipende solo dalla chiave, e non dal numero di nodi, due macchine
+            con viste diverse del cluster continuano a concordare sulla maggior
+            parte delle chiavi.
+          </p>
+        </aside>
+
+        <h2>
+          L'anello: far dipendere la posizione dalla chiave, non dal conteggio
+        </h2>
+
+        <p>
+          L'idea è di proiettare sia le chiavi sia i nodi sullo stesso spazio
+          circolare — di solito i 2<sup>32</sup> valori di un hash a 32 bit,
+          chiusi ad anello — e assegnare ogni chiave al primo nodo che si
+          incontra procedendo in senso orario.
+        </p>
+
+        <!-- Figura: SVG in linea, mai immagini esterne (le pagine devono aprirsi
+         offline e sopravvivere agli spostamenti di cartella).
+         La numerazione "Figura N —" la aggiunge il CSS. -->
+        <figure>
+          <svg
+            viewBox="0 0 420 240"
+            width="420"
+            height="240"
+            role="img"
+            aria-label="Anello di hash con tre nodi e quattro chiavi assegnate in senso orario"
+          >
+            <circle
+              cx="210"
+              cy="120"
+              r="86"
+              fill="none"
+              stroke="#E2DFD8"
+              stroke-width="2"
+            />
+            <!-- nodi -->
+            <g fill="#1B4D6B">
+              <circle cx="210" cy="34" r="7" />
+              <circle cx="284" cy="163" r="7" />
+              <circle cx="136" cy="163" r="7" />
+            </g>
+            <g
+              font-family="Inter, sans-serif"
+              font-size="12"
+              font-weight="600"
+              fill="#1B4D6B"
+            >
+              <text x="210" y="20" text-anchor="middle">nodo A</text>
+              <text x="316" y="180" text-anchor="middle">nodo B</text>
+              <text x="104" y="180" text-anchor="middle">nodo C</text>
+            </g>
+            <!-- chiavi -->
+            <g fill="#A8442A">
+              <circle cx="264" cy="66" r="4" />
+              <circle cx="290" cy="104" r="4" />
+              <circle cx="180" cy="205" r="4" />
+              <circle cx="128" cy="70" r="4" />
+            </g>
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#6B6862"
+            >
+              <text x="286" y="58">k1</text>
+              <text x="312" y="102">k2</text>
+              <text x="176" y="224">k3</text>
+              <text x="104" y="60">k4</text>
+            </g>
+            <!-- verso -->
+            <path d="M 330 120 a 8 8 0 0 1 0 0" fill="none" />
+            <path
+              d="M 344 96 q 14 24 0 48"
+              fill="none"
+              stroke="#6B6862"
+              stroke-width="1.5"
+            />
+            <path d="M 344 144 l -5 -7 l 9 1 z" fill="#6B6862" />
+            <text
+              x="360"
+              y="124"
+              font-family="Inter, sans-serif"
+              font-size="11"
+              fill="#6B6862"
+            >
+              orario
+            </text>
+          </svg>
+          <figcaption>
+            Ogni chiave appartiene al primo nodo che incontra girando in senso
+            orario. <code>k1</code> e <code>k2</code> stanno su B,
+            <code>k3</code> su C, <code>k4</code> su A.
+          </figcaption>
+        </figure>
+
+        <p>
+          Il guadagno è tutto qui: togliendo il nodo B, si riassegnano solo le
+          chiavi comprese fra A e B — mediamente <em>1/n</em> del totale. Tutte
+          le altre non si accorgono di niente, perché la loro posizione non è
+          mai dipesa da quante macchine ci fossero.
+        </p>
+
+        <h3>Come si trova il nodo, in pratica</h3>
+
+        <!-- Blocco di codice. data-lang stampa l'etichetta in alto a destra.
+         La colorazione è statica, scritta a mano:
+           .k parola chiave   .s stringa   .c commento
+           .n numero          .f funzione  .t tipo o classe
+         Nessuna libreria, nessun JavaScript: la pagina si apre uguale
+         anche fra dieci anni e anche senza rete. -->
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">import</span> bisect, hashlib
+
+<span class="k">class</span> <span class="t">Anello</span>:
+    <span class="k">def</span> <span class="f">__init__</span>(self, nodi, repliche=<span class="n">150</span>):
+        <span class="c"># posizioni ordinate: la ricerca diventa binaria, O(log n)</span>
+        self.punti = []
+        self.mappa = {}
+        <span class="k">for</span> nodo <span class="k">in</span> nodi:
+            <span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(repliche):
+                p = self.<span class="f">_hash</span>(<span class="s">f"{nodo}#{i}"</span>)
+                bisect.<span class="f">insort</span>(self.punti, p)
+                self.mappa[p] = nodo
+
+    <span class="k">def</span> <span class="f">_hash</span>(self, s):
+        <span class="k">return</span> <span class="f">int</span>(hashlib.<span class="f">md5</span>(s.<span class="f">encode</span>()).<span class="f">hexdigest</span>(), <span class="n">16</span>)
+
+    <span class="k">def</span> <span class="f">nodo_per</span>(self, chiave):
+        h = self.<span class="f">_hash</span>(chiave)
+        <span class="c"># il primo punto &gt;= h, richiudendo sull'inizio dell'anello</span>
+        <span class="evid">i = bisect.<span class="f">bisect_right</span>(self.punti, h) % <span class="f">len</span>(self.punti)</span>
+        <span class="k">return</span> self.mappa[self.punti[i]]</code></pre>
+          <p class="didascalia">
+            La riga evidenziata è tutto l'algoritmo: cercare il successore e
+            richiudere l'anello con un modulo — che qui è sul
+            <em>numero di punti</em>, non sul numero di nodi, e per questo non
+            ha lo stesso difetto.
+          </p>
+        </div>
+
+        <h2>Le repliche virtuali, ovvero perché tre nodi non bastano</h2>
+
+        <p>
+          Con tre nodi buttati su un anello, le tre fette non vengono uguali: la
+          casualità dell'hash produce facilmente una fetta doppia dell'altra. Il
+          rimedio è mettere ogni nodo sull'anello molte volte, sotto nomi
+          diversi (<code>A#0</code>, <code>A#1</code>, …): con 150 repliche a
+          testa, la legge dei grandi numeri fa il resto e gli squilibri scendono
+          sotto il 5%.
+        </p>
+
+        <!-- Tabella. Intestazione su fondo grigio, niente bordi verticali,
+         numeri a destra con .num. La numerazione "Tabella N —" arriva dal
+         <caption>, che il CSS antepone. -->
+        <div class="tabella">
+          <table>
+            <caption>
+              Squilibrio massimo fra i nodi al variare delle repliche virtuali,
+              su 10 000 chiavi e 8 nodi.
+            </caption>
+            <thead>
+              <tr>
+                <th>Repliche per nodo</th>
+                <th class="num">Squilibrio massimo</th>
+                <th class="num">Memoria dell'anello</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td class="num">± 46%</td>
+                <td class="num">8 punti</td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td class="num">± 18%</td>
+                <td class="num">80 punti</td>
+              </tr>
+              <tr>
+                <td>150</td>
+                <td class="num">± 5%</td>
+                <td class="num">1 200 punti</td>
+              </tr>
+              <tr>
+                <td>1000</td>
+                <td class="num">± 2%</td>
+                <td class="num">8 000 punti</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Il box "Compromesso": due colonne, cosa guadagni e cosa perdi.
+         Serve a rendere esplicito che ogni scelta ha un prezzo. -->
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">Alzare il numero di repliche virtuali</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>Distribuzione più uniforme del carico</li>
+                <li>
+                  Rimozione di un nodo meno traumatica: il suo carico si
+                  sparpaglia su tutti gli altri, non sul solo vicino
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Memoria e tempo di costruzione, lineari nel numero di punti
+                </li>
+                <li>
+                  Ricerche leggermente più lente (<code>log</code> di un array
+                  più grande)
+                </li>
+                <li>Ribilanciamenti che toccano più nodi contemporaneamente</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <h2>Le trappole</h2>
+
+        <!-- Il box "Trappola": l'errore tipico, il fraintendimento comune.
+         Ogni lezione ne ha almeno uno — è un requisito del CLAUDE.md. -->
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«Consistent hashing» non vuol dire «coerenza dei dati»</span
+            >
+          </h4>
+          <p>
+            Il <em>consistent</em> del nome si riferisce alla stabilità della
+            mappa chiave → nodo fra riconfigurazioni, non alla consistenza in
+            senso ACID né a quella del teorema CAP. Un anello perfettamente
+            costruito distribuisce benissimo dati completamente incoerenti fra
+            loro: la replicazione, i quorum e la risoluzione dei conflitti sono
+            un problema diverso, che si affronta dopo e altrove.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Usare l'hash crittografico per la velocità</span
+            >
+          </h4>
+          <p>
+            MD5 compare in tutti gli esempi didattici (compreso quello qui
+            sopra) perché è ovunque e distribuisce bene, ma costa centinaia di
+            nanosecondi per chiave. In un percorso caldo si usa MurmurHash3 o
+            xxHash: una decina di volte più veloci, e la resistenza alle
+            collisioni intenzionali qui non serve — a meno che le chiavi non
+            arrivino da un utente ostile, e allora il problema torna a essere
+            reale.
+          </p>
+        </aside>
+
+        <!-- Il box "In pratica": come si presenta la cosa nel lavoro vero,
+         con quali nomi e in quali strumenti la si incontra. -->
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Dove lo incontri senza saperlo</span>
+          </h4>
+          <p>
+            Il partizionamento di Cassandra e di DynamoDB, lo sharding dei
+            client di memcached, il bilanciamento <code>hash</code> di HAProxy e
+            nginx, la distribuzione delle partizioni di Kafka fra i consumatori.
+            Nella maggior parte dei casi non lo si implementa: lo si
+            <em>configura</em>, e capire l'anello serve a interpretare la
+            domanda «perché quel nodo ha il triplo del traffico degli altri?».
+          </p>
+        </aside>
+
+        <!-- Il box "Nota": digressione o precisazione, saltabile senza perdere
+         il filo del discorso. -->
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Esiste un'alternativa più recente e più semplice, il
+            <em>rendezvous hashing</em> (o <em>highest random weight</em>): per
+            ogni chiave si calcola <code>hash(chiave, nodo)</code> su tutti i
+            nodi e si prende il massimo. Stessa proprietà di stabilità, nessun
+            anello da mantenere, ma costo lineare nel numero di nodi a ogni
+            ricerca — ottimo sotto le poche decine di macchine.
+          </p>
+        </aside>
+
+        <!-- Il box "Da dove viene": l'aneddoto storico, il perché le cose sono
+         come sono. Sta in corsivo, è volutamente laterale. -->
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            L'articolo del 1997 di Karger e colleghi serviva a fondare Akamai,
+            che di lì a poco avrebbe distribuito una fetta consistente del
+            traffico web mondiale. Due anni dopo, il lavoro sul
+            <em>Dynamo</em> di Amazon riprese l'anello e ne fece l'ossatura di
+            una generazione di database distribuiti — Cassandra e Riak inclusi.
+            Una tecnica nata per mettere d'accordo dei proxy sulla cache delle
+            pagine è finita a decidere dove vivono i dati di mezzo mondo.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO =================
+       5–8 righe, una per idea da portare via. Si legge da solo, senza aver
+       riletto la lezione. La classe .senza-numero toglie la numerazione. -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            <code>hash % n</code> non rimescola una fetta di chiavi quando
+            <em>n</em> cambia: le rimescola quasi tutte.
+          </li>
+          <li>
+            L'anello risolve il problema facendo dipendere la posizione di una
+            chiave solo dalla chiave, mai dal numero di nodi.
+          </li>
+          <li>
+            Aggiungere o togliere un nodo sposta mediamente <em>1/n</em> delle
+            chiavi, invece della quasi totalità.
+          </li>
+          <li>
+            Le repliche virtuali servono a rendere uniformi fette che la
+            casualità dell'hash renderebbe molto diseguali.
+          </li>
+          <li>
+            <em>Consistent</em> è una promessa sulla stabilità della mappa, non
+            sulla coerenza dei dati.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="index.html"
+              >Quorum e repliche: come si decide che un dato è stato scritto</a
+            >
+          </li>
+          <li>
+            <a href="index.html"
+              >Bloom filter: rispondere «no» in fretta e «forse» a poco
+              prezzo</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>

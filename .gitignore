@@ -1,0 +1,8 @@
+# Artefatti di stampa: si rigenerano dalla pagina, non vanno versionati.
+*.pdf
+
+# Roba di sistema e dell'editor.
+.DS_Store
+*~
+.vscode/
+.idea/

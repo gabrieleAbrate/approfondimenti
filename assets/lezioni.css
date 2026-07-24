@@ -1,0 +1,982 @@
+/* ==========================================================================
+   Approfondimenti — foglio di stile comune della collana.
+
+   Identità: un paper leggibile. Il rigore dell'articolo scientifico
+   (sezioni e figure numerate, gerarchia severa, molta aria) senza la polvere.
+   Un solo tema, chiaro. Tutto locale: nessuna risorsa esterna, funziona da file://
+
+   Indice:
+     1. Caratteri            5. Numerazione automatica    9. Elenchi e citazioni
+     2. Variabili            6. Box                      10. Riepilogo e chiusura
+     3. Reset e impianto     7. Codice                   11. Schermi stretti
+     4. Tipografia           8. Figure e tabelle         12. Stampa
+   ========================================================================== */
+
+/* 1. Caratteri ============================================================ */
+/* Font variabili (un file copre tutti i pesi), sottoinsieme latino, SIL OFL. */
+
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-var-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-var-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-italic-var-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/source-serif-4-italic-var-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/inter-var-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/inter-var-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-var-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono-var-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* 2. Variabili ============================================================ */
+
+:root {
+  /* Colori — un ripensamento è una riga sola. */
+  --fondo: #fcfcfa; /* bianco appena tiepido: niente abbagliamento */
+  --fondo-2: #f4f3ef; /* box, codice, intestazioni di tabella */
+  --testo: #1c1b19; /* non nero pieno: su 15 minuti pesa meno */
+  --testo-tenue: #6b6862;
+  --filo: #e2dfd8;
+  --accento: #1b4d6b; /* blu inchiostro */
+  --accento-tenue: #e8f0f4;
+  --attenzione: #a8442a; /* ruggine — trappole */
+  --attenzione-tenue: #faf0ec;
+  --conferma: #3e6b4a; /* verde bosco — pratica */
+  --conferma-tenue: #eef4ef;
+
+  /* Colorazione della sintassi, statica e senza librerie. */
+  --cod-parola: #7c3a6e; /* parole chiave */
+  --cod-stringa: #3e6b4a;
+  --cod-commento: #8a867e;
+  --cod-numero: #a8442a;
+  --cod-funzione: #1b4d6b;
+  --cod-tipo: #7a5b22;
+
+  /* Caratteri */
+  --serif:
+    "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans:
+    "Inter", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono:
+    "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* Scala tipografica, rapporto 1.25 — quattro misure, non nove. */
+  --corpo: 19px;
+  --t-piccolo: 15px;
+  --t-h3: 24px;
+  --t-h2: 30px;
+  --t-h1: 38px;
+
+  /* Misure: la colonna e lo sconfinamento consentito a figure e codice. */
+  --misura: 42rem; /* ~70 caratteri: l'occhio ritrova la riga dopo */
+  --misura-larga: 48rem;
+
+  /* Spaziature, tutte multiple di 8: i blocchi si allineano da soli. */
+  --s1: 8px;
+  --s2: 16px;
+  --s3: 24px;
+  --s4: 32px;
+  --s5: 48px;
+  --s6: 64px;
+  --s7: 96px;
+}
+
+/* 3. Reset e impianto ===================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0 var(--s3) var(--s7);
+  background: var(--fondo);
+  color: var(--testo);
+  font-family: var(--serif);
+  font-size: var(--corpo);
+  line-height: 1.7;
+  font-optical-sizing: auto; /* Source Serif ha l'asse opsz */
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* La colonna.
+   Il contenitore è largo quanto lo sconfinamento massimo, e sono i blocchi
+   di testo a stringersi alla misura di lettura, centrati. Così figure, codice
+   e tabelle respirano senza margini negativi né unità legate al viewport
+   (che sbagliano di quanto misura la barra di scorrimento). */
+.pagina {
+  max-width: var(--misura-larga);
+  margin: 0 auto;
+}
+
+.pagina:not(.indice) > *:not(.corpo),
+.corpo > *:not(figure, .tabella, .codice, .schema) {
+  max-width: var(--misura);
+  margin-inline: auto;
+}
+
+/* Sconfinamento controllato: solo figure, tabelle, codice e schemi. */
+.corpo {
+  max-width: none;
+}
+
+/* --- Testata ------------------------------------------------------------ */
+
+.testata {
+  padding-top: var(--s7);
+}
+
+.occhiello {
+  margin: 0 0 var(--s3);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.occhiello a {
+  color: inherit;
+  border: 0;
+}
+.occhiello a:hover {
+  color: var(--accento);
+}
+.occhiello .numero {
+  color: var(--accento);
+}
+
+.testata h1 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--t-h1);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.sottotitolo {
+  margin: var(--s2) 0 0;
+  font-size: 21px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--testo-tenue);
+  text-wrap: pretty;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin: var(--s3) 0 0;
+  padding-bottom: var(--s2);
+  font-family: var(--sans);
+  font-size: var(--t-piccolo);
+  color: var(--testo-tenue);
+}
+.meta .sep {
+  color: var(--filo);
+}
+
+/* Il filetto doppio della testata: il segno più riconoscibile della collana. */
+.testata::after {
+  content: "";
+  display: block;
+  height: 4px;
+  margin-top: var(--s1);
+  border-top: 2px solid var(--testo);
+  border-bottom: 1px solid var(--filo);
+}
+
+.tag {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--accento);
+  background: var(--accento-tenue);
+  padding: 2px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* --- Cappello ----------------------------------------------------------- */
+/* Le 3–4 frasi che decidono se si continua a leggere. */
+
+.cappello {
+  margin: var(--s5) 0;
+  font-size: 21px;
+  line-height: 1.65;
+  color: #34322e;
+  text-wrap: pretty;
+}
+.cappello > :first-child {
+  margin-top: 0;
+}
+.cappello > :last-child {
+  margin-bottom: 0;
+}
+
+/* 4. Tipografia =========================================================== */
+
+p {
+  margin: 0 0 var(--s3);
+  text-wrap: pretty;
+}
+
+/* Lo spazio sopra un titolo è il triplo di quello sotto: è così che il titolo
+   si legge come appartenente al testo che segue, non a quello che precede. */
+h2 {
+  margin: var(--s7) 0 var(--s2);
+  font-family: var(--sans);
+  font-size: var(--t-h2);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h3 {
+  margin: var(--s5) 0 var(--s1);
+  font-family: var(--sans);
+  font-size: var(--t-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+h4 {
+  margin: var(--s4) 0 var(--s1);
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+strong,
+b {
+  font-weight: 600;
+}
+
+a {
+  color: var(--accento);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accento) 35%, transparent);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+a:hover {
+  background: var(--accento-tenue);
+  border-bottom-color: var(--accento);
+}
+
+/* Termine tecnico al primo uso. */
+dfn {
+  font-style: italic;
+  font-weight: 600;
+  border-bottom: 1px dotted var(--testo-tenue);
+}
+
+abbr[title] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+mark {
+  background: #fbf0c4;
+  color: inherit;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+
+hr {
+  width: 96px;
+  margin: var(--s6) auto;
+  border: 0;
+  border-top: 1px solid var(--filo);
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  padding: 1px 6px;
+  border: 1px solid var(--filo);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--fondo-2);
+}
+
+/* 5. Numerazione automatica =============================================== */
+/* Nell'HTML si scrive solo il titolo: il numero lo mette il CSS, così
+   spostare una sezione non costa una rinumerazione a mano. */
+
+.corpo {
+  counter-reset: sezione figura tabella;
+}
+
+.corpo > h2:not(.senza-numero) {
+  counter-increment: sezione;
+}
+
+.corpo > h2:not(.senza-numero)::before {
+  content: counter(sezione) ".";
+  display: inline-block;
+  margin-right: 0.5em;
+  color: var(--accento);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+figure {
+  counter-increment: figura;
+}
+figcaption::before {
+  content: "Figura " counter(figura) " — ";
+  font-weight: 600;
+  color: var(--testo);
+}
+
+table {
+  counter-increment: tabella;
+}
+caption::before {
+  content: "Tabella " counter(tabella) " — ";
+  font-weight: 600;
+  color: var(--testo);
+}
+
+/* 6. Box ================================================================== */
+/* Sei tipi e basta: quando ne servono sette, il testo sta usando i box
+   al posto della struttura. */
+
+.box {
+  margin: var(--s4) 0;
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border-left: 3px solid var(--accento);
+  background: var(--fondo-2);
+  border-radius: 0 4px 4px 0;
+  font-size: 17.5px;
+  line-height: 1.62;
+}
+
+.box > :first-child {
+  margin-top: 0;
+}
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+.box h4 {
+  margin: 0 0 var(--s1);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accento);
+}
+/* Il titolo del box è l'etichetta più, se serve, un titolo vero dopo. */
+.box h4 .titolo {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--testo);
+}
+
+.box--perche {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+.box--perche h4 {
+  color: var(--accento);
+}
+
+.box--trappola {
+  border-color: var(--attenzione);
+  background: var(--attenzione-tenue);
+}
+.box--trappola h4 {
+  color: var(--attenzione);
+}
+
+.box--pratica {
+  border-color: var(--conferma);
+  background: var(--conferma-tenue);
+}
+.box--pratica h4 {
+  color: var(--conferma);
+}
+
+.box--nota {
+  border-color: var(--filo);
+  background: var(--fondo-2);
+}
+.box--nota h4 {
+  color: var(--testo-tenue);
+}
+
+.box--storia {
+  border-color: var(--testo-tenue);
+  background: var(--fondo-2);
+  font-style: italic;
+}
+.box--storia h4 {
+  color: var(--testo-tenue);
+  font-style: normal;
+}
+.box--storia code {
+  font-style: normal;
+}
+
+/* Compromesso: due colonne, cosa guadagni e cosa perdi. */
+.box--confronto {
+  border-color: var(--testo);
+  background: transparent;
+  padding-right: 0;
+}
+.box--confronto h4 {
+  color: var(--testo);
+}
+.confronto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.confronto > div {
+  min-width: 0;
+}
+.confronto h5 {
+  margin: 0 0 var(--s1);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.confronto .guadagni h5 {
+  color: var(--conferma);
+}
+.confronto .perdi h5 {
+  color: var(--attenzione);
+}
+.confronto ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+.confronto li {
+  margin-bottom: 6px;
+}
+
+/* L'esempio concreto che accompagna ogni concetto: non è un box, è parte
+   del discorso — filetto sottile e niente fondo, per non spezzare la lettura. */
+.esempio {
+  margin: var(--s3) 0;
+  padding: 2px 0 2px var(--s3);
+  border-left: 2px solid var(--filo);
+}
+.esempio > :first-child {
+  margin-top: 0;
+}
+.esempio > :last-child {
+  margin-bottom: 0;
+}
+.esempio::before {
+  content: "Esempio";
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+
+/* 7. Codice =============================================================== */
+
+code {
+  font-family: var(--mono);
+  font-size: 0.88em; /* i monospace hanno l'occhio più grande */
+  font-variant-ligatures: none;
+}
+
+/* Codice in linea. */
+p > code,
+li > code,
+td > code,
+th > code,
+dd > code,
+dt > code,
+.box code {
+  padding: 1px 5px;
+  background: var(--fondo-2);
+  border: 1px solid var(--filo);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.codice {
+  margin: var(--s4) 0;
+  position: relative;
+}
+
+.codice pre {
+  margin: 0;
+  padding: var(--s3);
+  overflow-x: auto; /* scorre dentro il contenitore, mai la pagina */
+  background: var(--fondo-2);
+  border: 1px solid var(--filo);
+  border-radius: 5px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+/* Etichetta del linguaggio, in alto a destra. */
+.codice[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0;
+  right: var(--s2);
+  transform: translateY(-50%);
+  padding: 2px 8px;
+  background: var(--fondo);
+  border: 1px solid var(--filo);
+  border-radius: 3px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+
+.codice .didascalia {
+  margin: var(--s1) 0 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--testo-tenue);
+}
+
+/* Colorazione statica, scritta a mano nell'HTML. Nessuna libreria,
+   nessun JavaScript: la pagina si apre uguale anche fra dieci anni. */
+pre .k {
+  color: var(--cod-parola);
+  font-weight: 600;
+} /* parola chiave */
+pre .s {
+  color: var(--cod-stringa);
+} /* stringa       */
+pre .c {
+  color: var(--cod-commento);
+  font-style: italic;
+} /* commento      */
+pre .n {
+  color: var(--cod-numero);
+} /* numero        */
+pre .f {
+  color: var(--cod-funzione);
+} /* funzione      */
+pre .t {
+  color: var(--cod-tipo);
+} /* tipo, classe  */
+
+/* Riga da mettere in evidenza dentro un blocco. */
+pre .evid {
+  display: inline-block;
+  width: 100%;
+  background: #fbf0c4;
+  box-shadow:
+    -8px 0 #fbf0c4,
+    8px 0 #fbf0c4;
+}
+
+/* 8. Figure e tabelle ===================================================== */
+
+figure {
+  margin: var(--s5) 0;
+  text-align: center;
+}
+figure svg,
+figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+figcaption {
+  margin-top: var(--s2);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--testo-tenue);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+/* Lo schema in HTML/CSS, quando un diagramma vero è troppo. */
+.schema {
+  margin: var(--s5) 0;
+  padding: var(--s4);
+  background: var(--fondo-2);
+  border: 1px solid var(--filo);
+  border-radius: 5px;
+}
+
+.tabella {
+  margin: var(--s5) 0;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+
+caption {
+  margin-bottom: var(--s2);
+  font-size: 14px;
+  color: var(--testo-tenue);
+  text-align: left;
+  caption-side: top;
+  text-wrap: pretty;
+}
+
+th {
+  padding: var(--s1) var(--s2);
+  background: var(--fondo-2);
+  border-bottom: 2px solid var(--testo);
+  font-weight: 600;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+td {
+  padding: var(--s1) var(--s2);
+  border-bottom: 1px solid var(--filo);
+  vertical-align: top;
+}
+
+/* Niente bordi verticali: sono rumore. I numeri a destra, incolonnati. */
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody tr:last-child td {
+  border-bottom: 1px solid var(--testo);
+}
+
+/* 9. Elenchi e citazioni ================================================== */
+
+ul,
+ol {
+  margin: 0 0 var(--s3);
+  padding-left: 1.4em;
+}
+li {
+  margin-bottom: var(--s1);
+}
+li > ul,
+li > ol {
+  margin-top: var(--s1);
+  margin-bottom: 0;
+}
+li::marker {
+  color: var(--testo-tenue);
+}
+
+dl {
+  margin: 0 0 var(--s3);
+}
+dt {
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: var(--s2);
+}
+dd {
+  margin: 2px 0 0;
+  padding-left: var(--s3);
+}
+
+blockquote {
+  margin: var(--s4) 0;
+  padding-left: var(--s3);
+  border-left: 3px solid var(--filo);
+  font-style: italic;
+  color: #34322e;
+}
+blockquote cite {
+  display: block;
+  margin-top: var(--s1);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-style: normal;
+  color: var(--testo-tenue);
+}
+
+/* 10. Riepilogo e chiusura ================================================ */
+
+.riepilogo {
+  margin: var(--s7) 0 0;
+  padding: var(--s4);
+  background: var(--fondo-2);
+  border: 1px solid var(--filo);
+  border-radius: 5px;
+}
+.riepilogo h2 {
+  margin: 0 0 var(--s2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.riepilogo ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.riepilogo li {
+  margin-bottom: var(--s2);
+}
+.riepilogo li:last-child {
+  margin-bottom: 0;
+}
+
+.chiusura {
+  margin-top: var(--s6);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--filo);
+  font-family: var(--sans);
+  font-size: var(--t-piccolo);
+  color: var(--testo-tenue);
+}
+.chiusura h2 {
+  margin: 0 0 var(--s1);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--testo-tenue);
+}
+.chiusura ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--s3);
+}
+.chiusura li {
+  margin-bottom: 6px;
+}
+.ritorno {
+  display: inline-block;
+  margin-top: var(--s2);
+  font-weight: 500;
+}
+
+/* 11. Schermi stretti ===================================================== */
+/* Una sola rottura. Sotto: corpo più piccolo, margini stretti, nessuno
+   sconfinamento. Niente altre acrobazie. */
+
+@media (max-width: 720px) {
+  :root {
+    --corpo: 17px;
+    --t-h1: 30px;
+    --t-h2: 25px;
+    --t-h3: 21px;
+  }
+  body {
+    padding: 0 var(--s2) var(--s6);
+  }
+  .testata {
+    padding-top: var(--s5);
+  }
+  .cappello {
+    font-size: 19px;
+  }
+  .sottotitolo {
+    font-size: 19px;
+  }
+  .box {
+    padding: var(--s2);
+    padding-left: var(--s3);
+    font-size: 16.5px;
+  }
+  .schema {
+    padding: var(--s2);
+  }
+  .confronto {
+    grid-template-columns: 1fr;
+    gap: var(--s2);
+  }
+
+  /* Lo sconfinamento si annulla: tutto torna in colonna. */
+  .pagina:not(.indice) > *:not(.corpo),
+  .corpo > * {
+    max-width: 100%;
+  }
+
+  h2 {
+    margin-top: var(--s6);
+  }
+}
+
+/* 12. Stampa ============================================================== */
+/* Venti righe che rendono la pagina archiviabile in PDF. */
+
+@media print {
+  :root {
+    --corpo: 10.5pt;
+  }
+  body {
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+  .pagina {
+    max-width: none;
+  }
+  .pagina:not(.indice) > *:not(.corpo),
+  .corpo > * {
+    max-width: 100%;
+  }
+  .testata {
+    padding-top: 0;
+  }
+  h1 {
+    font-size: 22pt;
+  }
+  h2 {
+    font-size: 15pt;
+    margin-top: 22pt;
+  }
+  h3 {
+    font-size: 12pt;
+  }
+  h2,
+  h3,
+  figure,
+  table,
+  .box {
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  .box,
+  .riepilogo,
+  .schema,
+  pre {
+    background: none;
+  }
+  .box {
+    border-left-width: 2px;
+  }
+  a {
+    color: #000;
+    border: 0;
+  }
+  /* Il link stampato deve poter essere digitato. */
+  .corpo a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8.5pt;
+    color: #555;
+  }
+  .chiusura,
+  .ritorno {
+    display: none;
+  }
+}
