@@ -14,6 +14,31 @@ Informatica applicata (algoritmi e strutture dati nell'uso reale, concorrenza, r
 Voglio un sistema dinamico: cerca attivamente cosa si muove nel settore — strumenti nuovi, pratiche che stanno cambiando, dibattiti in corso — e proponi anche argomenti che qui non sono scritti.
 Se una proposta mi sorprende, tanto meglio.
 
+## Il terzo anno (2026/27)
+
+I corsi che affronterò l'anno prossimo, dal piano carriera UNITO (screenshot in `_universita/piano-carriera-anno-3.png`, cartella locale esclusa dal repo):
+
+| Codice | Corso | CFU |
+|---|---|---|
+| INF0337 | Reti e sicurezza delle reti | 9 |
+| MFN0606 | Sviluppo delle applicazioni software | 9 |
+| INF0338 / MFN0607 | Sistemi intelligenti | 9 + 6 |
+| MFN0605 | Programmazione III | 6 |
+| MFN0634 / INF0430 | Tecnologie web | 6 + 6 |
+| INF0351 | Sistemi informativi | 6 |
+| INF0074 | Prova finale | 3 |
+| INF0073 | Stage | 9 |
+
+**Come si usa questa lista.** Nella proposta di argomenti della skill `lezione`, **almeno una delle tre scelte** deve agganciarsi a uno di questi corsi — se il momento lo chiede possono essere due, mai tutte e tre: una finestra sul resto del settore resta sempre aperta. Vanno bene entrambe le distanze, senza preferenze:
+
+- **argomenti di contorno** — il territorio del corso visto da fuori, com'è nella pratica;
+- **argomenti in pieno programma** — proprio quelli che il professore spiegherà.
+
+La sovrapposizione non è lavoro doppio: sentire lo stesso concetto dal professore e leggerlo qui lo insegna in due modi diversi, e la comprensione nasce spesso dove le due spiegazioni divergono. Anzi, arrivare a lezione avendolo già visto da un'altra angolazione è un vantaggio.
+Quando l'argomento è in programma, il taglio della collana resta il suo: il perché dietro il come, i compromessi, com'è usato davvero. Non è un riassunto del corso in anticipo, è la seconda voce.
+
+Le proposte restanti sono libere.
+
 ## Che cos'è una lezione qui
 
 Livello universitario, non tutorial. In concreto:
@@ -65,8 +90,8 @@ La collana è un repository pubblico — `git@github.com:gabrieleAbrate/approfon
 
 Quando una lezione è finita e l'indice aggiornato, si chiude con un commit e un `git push`: trenta secondi dopo è online. Il messaggio di commit è in inglese, come il resto del codice.
 
-Il file `.nojekyll` nella radice disattiva la pipeline Jekyll di GitHub e non va rimosso. I PDF sono esclusi dal repo (`.gitignore`): sono artefatti di stampa, si rigenerano dalla pagina.
+Il file `.nojekyll` nella radice disattiva la pipeline Jekyll di GitHub e non va rimosso. I PDF sono esclusi dal repo (`.gitignore`): sono artefatti di stampa, si rigenerano dalla pagina. Anche `_domande.md`, la banca di domande del `/test`, e la cartella `_universita/` sono esclusi: materiale di studio locale, non pagine da pubblicare.
 
 ## Flusso di lavoro
 
-Il flusso di una lezione (proposta degli argomenti → spiegazione → dettagli → esercizi) sta nella skill `lezione`: invocala con `/lezione`.
+Il flusso di una lezione (proposta degli argomenti → spiegazione → dettagli) sta nella skill `lezione`: invocala con `/lezione`. La pratica — domande da una banca persistente e correzione delle risposte — sta nella skill `test`: invocala con `/test`.

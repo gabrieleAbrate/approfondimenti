@@ -1,6 +1,12 @@
 # Artefatti di stampa: si rigenerano dalla pagina, non vanno versionati.
 *.pdf
 
+# Banca di domande del /test: materiale di studio locale, non una pagina pubblica.
+_domande.md
+
+# Piano carriera e materiale universitario: contesto locale, non pagine pubbliche.
+_universita/
+
 # Roba di sistema e dell'editor.
 .DS_Store
 *~

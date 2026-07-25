@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cercare vicino senza guardare tutti · Approfondimenti</title>
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 4,
+        "titolo": "Cercare vicino senza guardare tutti",
+        "sottotitolo": "indici vettoriali, HNSW e il patto fra recall e latenza",
+        "area": "fondamenti",
+        "tag": ["algoritmi", "strutture-dati", "ai", "database"],
+        "data": "2026-07-25",
+        "minuti": 20,
+        "sommario": "Perché i k-d tree collassano in alta dimensione e il grafo prende il loro posto. HNSW come skip list in uno spazio metrico, i tre parametri che governano l'indice, la quantizzazione quando i vettori non entrano in RAM e il filtro che manda in pezzi il grafo."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Le tre strategie di filtraggio, una accanto all'altra: servono a
+         far vedere *dove* cade il filtro rispetto alla visita del grafo. */
+      .strategie {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--s2);
+        margin: var(--s5) 0;
+        font-family: var(--sans);
+      }
+      .strategie > div {
+        padding: var(--s3) var(--s2);
+        background: var(--fondo-2);
+        border: 1px solid var(--filo);
+        border-radius: 5px;
+      }
+      .strategie h5 {
+        margin: 0 0 var(--s2);
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: var(--accento);
+      }
+      .strategie p {
+        margin: 0 0 var(--s1);
+        font-size: 14.5px;
+        line-height: 1.55;
+      }
+      .strategie .esito {
+        margin: var(--s2) 0 0;
+        padding-top: var(--s1);
+        border-top: 1px solid var(--filo);
+        font-size: 13.5px;
+        color: var(--testo-tenue);
+      }
+      @media (max-width: 720px) {
+        .strategie {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Fondamenti ·
+          <span class="numero">Lezione 04</span>
+        </p>
+
+        <h1>Cercare vicino senza guardare tutti</h1>
+
+        <p class="sottotitolo">
+          Indici vettoriali, HNSW e il patto fra recall e latenza
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-25">25 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>20 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">algoritmi</span>
+          <span class="tag">strutture dati</span>
+          <span class="tag">ai</span>
+          <span class="tag">database</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          Un <em>embedding</em> è un punto in qualche centinaio di dimensioni, e
+          «trovare i documenti simili» vuol dire trovare i suoi vicini. Sulla
+          carta è il problema più banale che esista: calcoli tutte le distanze e
+          prendi le più piccole. Nella pratica nessuno lo fa — e la ragione non
+          è la pigrizia, è che quel calcolo costa mezzo secondo per
+          interrogazione su un milione di punti, cioè quattro ordini di
+          grandezza più del budget.
+        </p>
+        <p>
+          La struttura dati che ha vinto è un grafo navigabile a più livelli,
+          HNSW, che a guardarlo da vicino è una <em>skip list</em> traslocata in
+          uno spazio metrico. Ma il pezzo interessante non è l'algoritmo: è il
+          salto concettuale che ti chiede di fare. Qui la risposta giusta al 95%
+          delle volte, presa in un millesimo del tempo, è considerata
+          <strong>migliore</strong> di quella giusta sempre — e quel 95% è un
+          parametro che decidi tu, con la manopola in mano.
+        </p>
+      </div>
+
+      <!-- ================= CORPO ================= -->
+      <main class="corpo">
+        <h2>Il costo non è la distanza, è il numero di confronti</h2>
+
+        <p>
+          Partiamo dal problema nella sua forma onesta. Hai <em>N</em> vettori
+          di <em>d</em> componenti; arriva una query <code>q</code>, sempre di
+          <em>d</em> componenti, e vuoi i <em>k</em> vettori più vicini secondo
+          una metrica — distanza euclidea, o coseno, o prodotto interno. La
+          soluzione esatta è una scansione: <em>N</em> distanze, ognuna delle
+          quali costa <em>d</em> moltiplicazioni e <em>d</em> somme.
+        </p>
+
+        <p>
+          Il punto è che nessuno dei due fattori è piccolo. I modelli di
+          embedding oggi in uso stanno fra 384 e 3072 dimensioni, e i corpus
+          interessanti partono dal milione di documenti. Il prodotto non
+          perdona.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Un milione di vettori a 768 dimensioni in
+            <code>float32</code> occupano 3 GB e costano, per ogni singola
+            query, 1 000 000 × 768 × 2 ≈
+            <strong>1,5 miliardi di operazioni in virgola mobile</strong>. Su un
+            core moderno ben vettorizzato sono circa 300 millisecondi. Se il tuo
+            servizio ha un budget di 50 ms di latenza totale e riceve cento
+            richieste al secondo, hai appena sforato di due ordini di grandezza
+            — e non hai ancora fatto niente con i risultati.
+          </p>
+        </div>
+
+        <p>
+          Da qui nascono due strade diverse, che conviene tenere separate in
+          testa perché continuano a essere confuse. La prima è
+          <strong>rendere più veloce ogni distanza</strong>: comprimere i
+          vettori, usare interi al posto dei float, sfruttare le istruzioni
+          SIMD. La seconda è <strong>calcolare molte meno distanze</strong>:
+          guardare solo un migliaio di candidati invece di un milione. La prima
+          strada ti dà un fattore 4 o 32; la seconda un fattore 1000. Si usano
+          insieme, ma è la seconda a cambiare la natura del problema — ed è
+          quella che richiede di rinunciare all'esattezza.
+        </p>
+
+        <h2>Perché gli alberi si arrendono oltre la ventesima dimensione</h2>
+
+        <p>
+          «Calcolare meno distanze» in due dimensioni è un problema risolto
+          dagli anni Settanta: si costruisce un <dfn>k-d tree</dfn>, si taglia
+          lo spazio con iperpiani alternando gli assi, e la ricerca scende
+          nell'albero potando i rami troppo lontani. Costo atteso
+          <em>O(log N)</em>. È esattamente ciò che ti verrà insegnato, ed è
+          giusto — in due dimensioni.
+        </p>
+
+        <p>
+          Quello che di solito non viene detto è che la potatura, che è tutto
+          l'algoritmo, smette di funzionare salendo di dimensione. La ricerca in
+          un k-d tree scende fino a una foglia, trova un candidato a distanza
+          <em>r</em>, e poi deve <strong>risalire</strong> per controllare ogni
+          ramo la cui regione intersechi la sfera di raggio <em>r</em> attorno
+          alla query. In due dimensioni quei rami sono pochissimi. In cento
+          dimensioni sono quasi tutti.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >In alta dimensione «vicino» e «lontano» smettono di essere
+              diversi</span
+            >
+          </h4>
+          <p>
+            Prendi <em>N</em> punti a caso in un ipercubo di dimensione
+            <em>d</em> e misura, da una query qualsiasi, la distanza al più
+            vicino e quella al più lontano. Al crescere di <em>d</em> il loro
+            <strong>rapporto tende a 1</strong>: le distanze si concentrano
+            tutte attorno alla stessa media, e la varianza relativa svanisce. È
+            il risultato di Beyer e colleghi del 1999, ed è il vero contenuto
+            della «maledizione della dimensionalità».
+          </p>
+          <p>
+            Ora rileggi la potatura del k-d tree alla luce di questo: potare un
+            ramo significa dire «tutto ciò che sta lì è più lontano di
+            <em>r</em>». Se tutte le distanze si somigliano, quell'affermazione
+            è quasi sempre falsa, e non poti niente. La regola pratica che gira
+            è che un k-d tree conviene finché <em>N</em> ≫ 2<sup><em>d</em></sup
+            >: con <em>d</em> = 768 servirebbe un numero di punti senza nome.
+          </p>
+        </aside>
+
+        <p>
+          C'è una conseguenza che vale la pena fissare, perché è controintuitiva
+          e sarà il perno di tutto il resto: in alta dimensione una struttura
+          esatta non solo non aiuta, ma
+          <strong>può costare più della scansione lineare</strong>, perché
+          aggiunge il costo della visita dell'albero a quello di calcolare
+          comunque quasi tutte le distanze. Non è che gli alberi siano lenti: è
+          che il problema esatto, in alta dimensione, non ha una soluzione
+          sublineare — ed è un risultato di teoria, non un difetto di
+          implementazione.
+        </p>
+
+        <h2>Il recall diventa un parametro, non un difetto</h2>
+
+        <p>
+          Se il problema esatto è senza speranza, si cambia problema. La domanda
+          diventa: <em>trovami dei vicini molto probabilmente giusti</em>. Ed è
+          qui che serve una misura di quanto ci hai rinunciato.
+        </p>
+
+        <p>
+          Quella misura è il <dfn>recall@k</dfn>: la frazione dei
+          <em>k</em> veri vicini che l'indice ha effettivamente restituito. Se i
+          10 documenti più vicini sono <code>{A…J}</code> e l'indice ti
+          restituisce 10 documenti fra cui 9 di quelli, il recall@10 è 0,9. Nota
+          che non è una probabilità di errore vaga: è una quantità che
+          <strong>si misura</strong>, confrontando l'indice con una scansione
+          esatta su un campione di query.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Sbagliare qui costa molto meno che altrove</span
+            >
+          </h4>
+          <p>
+            Il motivo per cui questo compromesso è accettabile — e in un
+            <em>B-tree</em> non lo sarebbe mai — sta nella semantica del dato.
+            Un indice su chiave primaria che «di solito» trova la riga è rotto:
+            la risposta giusta è una e definita. Qui invece la
+            <strong>verità di riferimento è già approssimata</strong>: il
+            vettore è una compressione lossy del significato prodotta da un
+            modello statistico, e il decimo vicino non è «più rilevante» del
+            dodicesimo in alcun senso robusto. Stai perdendo precisione su una
+            misura che era già rumorosa: è l'ultimo posto dove quella perdita fa
+            male.
+          </p>
+          <p>
+            Corollario operativo: se il tuo caso d'uso richiede davvero
+            l'esattezza — deduplicazione, ricerca di corrispondenze legali,
+            verifica di identità — il ragionamento salta, e allora la scansione
+            esatta su un sottoinsieme pre-filtrato è la risposta giusta.
+          </p>
+        </aside>
+
+        <h2>HNSW: una skip list buttata in uno spazio metrico</h2>
+
+        <p>
+          L'idea che ha vinto arriva da un posto inaspettato: la teoria delle
+          reti <em>small world</em>. Costruisci un grafo in cui ogni vettore è
+          un nodo collegato ai suoi vicini più prossimi, poi cerca così: parti
+          da un nodo qualsiasi, guarda i suoi vicini, spostati su quello più
+          vicino alla query, ripeti finché nessun vicino migliora. È una discesa
+          avida su un grafo, e funziona sorprendentemente bene.
+        </p>
+
+        <p>
+          Funziona bene ma non benissimo, per un motivo preciso: un grafo fatto
+          solo di collegamenti <em>corti</em> è una specie di reticolo, e
+          attraversarlo da un capo all'altro richiede tanti passi quanti sono i
+          nodi lungo la strada. Servono le scorciatoie. E siccome le scorciatoie
+          messe a caso rovinano la struttura locale, HNSW le organizza per
+          livelli.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Ogni nodo, all'inserimento, riceve un livello massimo estratto da
+            una distribuzione geometrica: quasi tutti i nodi stanno solo al
+            livello 0, uno su <em>M</em> arriva al livello 1, uno su <em>M</em>²
+            al livello 2, e così via. Il livello 0 contiene tutti i punti e ha i
+            collegamenti fitti e corti; i livelli alti sono sparsissimi, quindi
+            i loro archi coprono distanze enormi. È
+            <strong>letteralmente la costruzione di una skip list</strong>, con
+            «il prossimo elemento nell'ordinamento» sostituito da «il vicino
+            nella metrica».
+          </p>
+        </div>
+
+        <figure>
+          <svg
+            viewBox="0 0 560 320"
+            width="560"
+            height="320"
+            role="img"
+            aria-label="Grafo HNSW a tre livelli: la ricerca entra dal livello alto e sparso, scende di livello quando non trova più miglioramenti, e conclude nel livello zero denso"
+          >
+            <!-- bande -->
+            <g fill="#F4F3EF">
+              <rect x="104" y="16" width="448" height="66" rx="4" />
+              <rect x="104" y="118" width="448" height="66" rx="4" />
+              <rect x="104" y="220" width="448" height="80" rx="4" />
+            </g>
+
+            <!-- etichette di livello -->
+            <g
+              font-family="Inter, sans-serif"
+              font-size="12"
+              font-weight="600"
+              fill="#6B6862"
+              text-anchor="end"
+            >
+              <text x="92" y="46">livello 2</text>
+              <text x="92" y="148">livello 1</text>
+              <text x="92" y="256">livello 0</text>
+            </g>
+            <g
+              font-family="Inter, sans-serif"
+              font-size="10.5"
+              fill="#8A867E"
+              text-anchor="end"
+            >
+              <text x="92" y="62">sparso, salti lunghi</text>
+              <text x="92" y="164">intermedio</text>
+              <text x="92" y="272">tutti i punti</text>
+            </g>
+
+            <!-- archi livello 2 -->
+            <g stroke="#E2DFD8" stroke-width="1.5" fill="none">
+              <path d="M 140 48 L 330 48" />
+              <path d="M 330 48 L 500 48" />
+            </g>
+            <!-- archi livello 1 -->
+            <g stroke="#E2DFD8" stroke-width="1.5" fill="none">
+              <path d="M 140 150 L 240 150" />
+              <path d="M 240 150 L 330 150" />
+              <path d="M 330 150 L 420 150" />
+              <path d="M 420 150 L 500 150" />
+              <path d="M 240 150 Q 330 122 420 150" />
+            </g>
+            <!-- archi livello 0 -->
+            <g stroke="#E2DFD8" stroke-width="1.5" fill="none">
+              <path d="M 130 258 L 180 258" />
+              <path d="M 180 258 L 240 258" />
+              <path d="M 240 258 L 290 258" />
+              <path d="M 290 258 L 330 258" />
+              <path d="M 330 258 L 375 258" />
+              <path d="M 375 258 L 420 258" />
+              <path d="M 420 258 L 462 258" />
+              <path d="M 462 258 L 500 258" />
+              <path d="M 500 258 L 535 258" />
+              <path d="M 180 258 Q 235 286 290 258" />
+              <path d="M 375 258 Q 418 286 462 258" />
+            </g>
+
+            <!-- collegamenti verticali fra copie dello stesso nodo -->
+            <g stroke="#CFCBC2" stroke-width="1.2" stroke-dasharray="3 4">
+              <path d="M 140 48 L 140 150" />
+              <path d="M 330 48 L 330 150" />
+              <path d="M 500 48 L 500 150" />
+              <path d="M 140 150 L 140 258" />
+              <path d="M 240 150 L 240 258" />
+              <path d="M 330 150 L 330 258" />
+              <path d="M 420 150 L 420 258" />
+              <path d="M 500 150 L 500 258" />
+            </g>
+            <path
+              d="M 140 150 L 130 258"
+              stroke="#CFCBC2"
+              stroke-width="1.2"
+              stroke-dasharray="3 4"
+            />
+
+            <!-- nodi -->
+            <g fill="#1B4D6B">
+              <circle cx="140" cy="48" r="6" />
+              <circle cx="330" cy="48" r="6" />
+              <circle cx="500" cy="48" r="6" />
+              <circle cx="140" cy="150" r="5.5" />
+              <circle cx="240" cy="150" r="5.5" />
+              <circle cx="330" cy="150" r="5.5" />
+              <circle cx="420" cy="150" r="5.5" />
+              <circle cx="500" cy="150" r="5.5" />
+              <circle cx="130" cy="258" r="5" />
+              <circle cx="180" cy="258" r="5" />
+              <circle cx="240" cy="258" r="5" />
+              <circle cx="290" cy="258" r="5" />
+              <circle cx="330" cy="258" r="5" />
+              <circle cx="375" cy="258" r="5" />
+              <circle cx="420" cy="258" r="5" />
+              <circle cx="500" cy="258" r="5" />
+              <circle cx="535" cy="258" r="5" />
+            </g>
+
+            <!-- cammino della ricerca -->
+            <g stroke="#A8442A" stroke-width="2.6" fill="none">
+              <path d="M 140 48 L 330 48" />
+              <path d="M 330 48 L 330 150" stroke-dasharray="5 4" />
+              <path d="M 330 150 L 420 150" />
+              <path d="M 420 150 L 420 258" stroke-dasharray="5 4" />
+              <path d="M 420 258 L 462 258" />
+            </g>
+
+            <!-- punto d'ingresso e risultato -->
+            <circle
+              cx="140"
+              cy="48"
+              r="9"
+              fill="none"
+              stroke="#A8442A"
+              stroke-width="2"
+            />
+            <circle cx="462" cy="258" r="7" fill="#A8442A" />
+
+            <g font-family="Inter, sans-serif" font-size="11.5" fill="#A8442A">
+              <text x="140" y="104" text-anchor="middle">ingresso</text>
+              <text x="470" y="292" text-anchor="middle">più vicino a q</text>
+            </g>
+          </svg>
+          <figcaption>
+            La ricerca entra da un punto fisso del livello più alto e avanza in
+            modo avido finché nessun vicino avvicina alla query; a quel punto
+            <strong>scende di un livello</strong> e riparte dallo stesso nodo. I
+            primi passi coprono metà dello spazio, gli ultimi rifiniscono. Il
+            costo totale è logaritmico nel numero di punti.
+          </figcaption>
+        </figure>
+
+        <p>
+          Il codice della ricerca è più corto di quanto la figura lasci
+          immaginare. La sola sottigliezza è che al livello 0 non si tiene un
+          solo candidato ma una lista dei migliori <em>ef</em>, e la visita
+          continua finché c'è qualcosa da esplorare che sia più vicino del
+          peggiore fra quelli già trovati.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">def</span> <span class="f">cerca</span>(grafo, q, k, ef):
+    <span class="c"># 1. discesa avida nei livelli alti: un solo candidato per volta</span>
+    corrente = grafo.ingresso
+    <span class="k">for</span> livello <span class="k">in</span> <span class="f">range</span>(grafo.livello_max, <span class="n">0</span>, -<span class="n">1</span>):
+        migliorato = <span class="k">True</span>
+        <span class="k">while</span> migliorato:
+            migliorato = <span class="k">False</span>
+            <span class="k">for</span> v <span class="k">in</span> grafo.<span class="f">vicini</span>(corrente, livello):
+                <span class="k">if</span> <span class="f">dist</span>(v, q) &lt; <span class="f">dist</span>(corrente, q):
+                    corrente, migliorato = v, <span class="k">True</span>
+
+    <span class="c"># 2. al livello 0 si allarga: ef candidati tenuti insieme</span>
+    <span class="evid">visitati, frontiera, migliori = {corrente}, [corrente], [corrente]</span>
+    <span class="k">while</span> frontiera:
+        c = <span class="f">min</span>(frontiera, key=<span class="k">lambda</span> x: <span class="f">dist</span>(x, q))
+        frontiera.<span class="f">remove</span>(c)
+        <span class="c"># nessun candidato può più migliorare la lista: si smette</span>
+        <span class="k">if</span> <span class="f">dist</span>(c, q) &gt; <span class="f">max</span>(<span class="f">dist</span>(m, q) <span class="k">for</span> m <span class="k">in</span> migliori):
+            <span class="k">break</span>
+        <span class="k">for</span> v <span class="k">in</span> grafo.<span class="f">vicini</span>(c, <span class="n">0</span>):
+            <span class="k">if</span> v <span class="k">not in</span> visitati:
+                visitati.<span class="f">add</span>(v)
+                <span class="k">if</span> <span class="f">len</span>(migliori) &lt; ef <span class="k">or</span> <span class="f">dist</span>(v, q) &lt; <span class="f">max</span>(<span class="f">dist</span>(m, q) <span class="k">for</span> m <span class="k">in</span> migliori):
+                    frontiera.<span class="f">append</span>(v)
+                    migliori.<span class="f">append</span>(v)
+                    <span class="k">if</span> <span class="f">len</span>(migliori) &gt; ef:
+                        migliori.<span class="f">remove</span>(<span class="f">max</span>(migliori, key=<span class="k">lambda</span> x: <span class="f">dist</span>(x, q)))
+
+    <span class="k">return</span> <span class="f">sorted</span>(migliori, key=<span class="k">lambda</span> x: <span class="f">dist</span>(x, q))[:k]</code></pre>
+          <p class="didascalia">
+            La riga evidenziata è dove cambia la natura dell'algoritmo: sopra si
+            insegue <em>un</em> candidato, sotto se ne tengono <em>ef</em>. È
+            l'unica difesa contro i minimi locali, ed è per questo che
+            <code>ef</code> è la manopola del recall.
+          </p>
+        </div>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Nel 1967 Stanley Milgram spedì delle lettere chiedendo di farle
+            arrivare a uno sconosciuto passandole solo a conoscenti: arrivarono
+            in una manciata di passaggi — i famosi «sei gradi». Trent'anni dopo
+            Jon Kleinberg mostrò la parte davvero interessante: non basta che le
+            scorciatoie esistano, devono essere
+            <em>distribuite nel modo giusto</em>
+            perché una ricerca avida e locale, che non conosce la topologia,
+            sappia trovarle. Con la distribuzione sbagliata il grafo ha diametro
+            piccolo ma resta non navigabile. HNSW, pubblicato da Malkov e
+            Yashunin nel 2016, è in fondo un modo di garantire quella
+            distribuzione per costruzione — e i suoi autori dichiarano
+            esplicitamente il debito con la skip list di Pugh, del 1990.
+          </p>
+        </aside>
+
+        <h2>I tre numeri che decidono tutto: M, ef_construction, ef_search</h2>
+
+        <p>
+          Nella pratica non implementerai HNSW: lo configurerai. E la
+          configurazione sono tre numeri, che vale la pena saper leggere perché
+          governano tre risorse diverse.
+        </p>
+
+        <ul>
+          <li>
+            <strong><code>M</code></strong> — quanti collegamenti per nodo. È
+            una proprietà <em>della struttura</em>: fissa la memoria del grafo e
+            non si cambia senza ricostruire. Valori tipici 16–64; si alza quando
+            le dimensioni sono tante o i dati hanno una struttura difficile.
+          </li>
+          <li>
+            <strong><code>ef_construction</code></strong> — quanto è accurata la
+            ricerca dei vicini <em>durante l'inserimento</em>. Paghi in tempo di
+            costruzione, una volta sola, e compri qualità del grafo per sempre.
+          </li>
+          <li>
+            <strong><code>ef_search</code></strong> — l'ampiezza della lista in
+            fase di query. È l'unico dei tre che si cambia
+            <strong>a caldo, per singola interrogazione</strong>, e quindi il
+            solo che possa essere adattato al momento.
+          </li>
+        </ul>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Effetto di
+              <code>ef_search</code>
+              su un indice HNSW con
+              <em>M</em>
+              = 16, un milione di vettori a 768 dimensioni, un core. Ordini di
+              grandezza indicativi: i valori esatti dipendono dal dataset, ma la
+              <em>forma</em>
+              della curva è sempre questa.
+            </caption>
+            <thead>
+              <tr>
+                <th><code>ef_search</code></th>
+                <th class="num">Distanze calcolate</th>
+                <th class="num">Recall@10</th>
+                <th class="num">Latenza</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>10</td>
+                <td class="num">~ 120</td>
+                <td class="num">0,72</td>
+                <td class="num">0,25 ms</td>
+              </tr>
+              <tr>
+                <td>40 <em>(default pgvector)</em></td>
+                <td class="num">~ 450</td>
+                <td class="num">0,95</td>
+                <td class="num">0,6 ms</td>
+              </tr>
+              <tr>
+                <td>100</td>
+                <td class="num">~ 1 000</td>
+                <td class="num">0,985</td>
+                <td class="num">1,3 ms</td>
+              </tr>
+              <tr>
+                <td>400</td>
+                <td class="num">~ 3 800</td>
+                <td class="num">0,998</td>
+                <td class="num">4,5 ms</td>
+              </tr>
+              <tr>
+                <td><em>scansione esatta</em></td>
+                <td class="num">1 000 000</td>
+                <td class="num">1,000</td>
+                <td class="num">~ 300 ms</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Guarda la forma della tabella, perché è la cosa da portare a casa: il
+          costo cresce in modo grossomodo lineare in <code>ef_search</code>,
+          mentre il recall si schiaccia contro 1. Portare il recall da 0,95 a
+          0,998 costa <strong>sette volte</strong> il lavoro; portarlo da 0,998
+          a 1,000 costa altre 250 volte. L'ultimo mezzo punto percentuale è il
+          più caro che comprerai mai, e quasi mai vale il prezzo.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">HNSW contro IVF (liste invertite)</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Perché si sceglie HNSW</h5>
+              <ul>
+                <li>Curva recall/latenza migliore a parità di tutto</li>
+                <li>
+                  Nessuna fase di addestramento: l'indice si può creare su una
+                  tabella vuota e riempirla dopo
+                </li>
+                <li>
+                  Nessun degrado se la distribuzione dei dati cambia nel tempo
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Perché a volte si sceglie IVF</h5>
+              <ul>
+                <li>
+                  HNSW vuole il grafo <em>e</em> i vettori in RAM: oltre il
+                  centinaio di milioni di punti diventa proibitivo
+                </li>
+                <li>
+                  Costruzione molto più lenta (IVF fa <em>k-means</em> su un
+                  campione e poi assegna)
+                </li>
+                <li>IVF si ricostruisce a pezzi; HNSW è un blocco unico</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <h2>
+          Quando i vettori non entrano in RAM: quantizzare e scendere su disco
+        </h2>
+
+        <p>
+          Fin qui abbiamo ridotto il <em>numero</em> di distanze. Resta l'altra
+          metà del problema: ogni distanza legge 3 KB di vettore, e i vettori
+          sono più grossi dell'indice che li governa. La risposta è
+          <dfn>quantizzare</dfn>, cioè conservare una versione approssimata del
+          vettore che basti a <em>ordinare</em> i candidati, anche se non basta
+          a misurarli con precisione.
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Compressione di un vettore a 768 dimensioni e recall risultante.
+              Il
+              <em>rescoring</em>
+              consiste nel prendere i primi 4<em>k</em>
+              candidati con la versione compressa e riordinarli leggendo i
+              vettori pieni solo per quelli.
+            </caption>
+            <thead>
+              <tr>
+                <th>Rappresentazione</th>
+                <th class="num">Byte</th>
+                <th class="num">Fattore</th>
+                <th class="num">Recall</th>
+                <th class="num">Con rescoring</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>float32</code></td>
+                <td class="num">3 072</td>
+                <td class="num">1×</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td><code>float16</code> (halfvec)</td>
+                <td class="num">1 536</td>
+                <td class="num">2×</td>
+                <td class="num">~ 1,00</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td>scalare a 8 bit</td>
+                <td class="num">768</td>
+                <td class="num">4×</td>
+                <td class="num">0,99</td>
+                <td class="num">1,00</td>
+              </tr>
+              <tr>
+                <td>product quantization</td>
+                <td class="num">192</td>
+                <td class="num">16×</td>
+                <td class="num">0,85</td>
+                <td class="num">0,98</td>
+              </tr>
+              <tr>
+                <td>binaria (1 bit per dimensione)</td>
+                <td class="num">96</td>
+                <td class="num">32×</td>
+                <td class="num">0,65</td>
+                <td class="num">0,96</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          La colonna che conta è l'ultima. Da sola la quantizzazione binaria è
+          disastrosa; abbinata al rescoring recupera quasi tutto, perché le
+          viene chiesto soltanto di
+          <strong>non perdere i buoni candidati</strong>, non di ordinarli bene.
+          La quantizzazione binaria ha anche un vantaggio che le altre non
+          hanno: la distanza fra due vettori binari è uno
+          <code>xor</code> seguito da un <code>popcount</code>, cioè una
+          manciata di istruzioni per centinaia di dimensioni.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Su questa idea si regge <dfn>DiskANN</dfn> (Microsoft Research,
+            2019): un grafo <em>a un solo livello</em>, costruito con una
+            potatura che garantisce archi lunghi, con le versioni compresse dei
+            vettori in memoria e i vettori pieni su SSD. Si naviga il grafo
+            usando le approssimazioni, e si tocca il disco solo alla fine. Il
+            risultato è che una macchina sola indicizza miliardi di punti — dove
+            HNSW puro avrebbe chiesto un cluster. In PostgreSQL lo trovi come
+            estensione <code>pgvectorscale</code>, accanto a
+            <code>pgvector</code>.
+          </p>
+        </div>
+
+        <h2>Il filtro che manda in pezzi il grafo</h2>
+
+        <p>
+          Ed eccoci al punto in cui la teoria pulita incontra il software vero.
+          Nessuna applicazione chiede «i dieci documenti più simili». Chiede «i
+          dieci documenti più simili <em>di questo utente</em>, in italiano,
+          pubblicati quest'anno». Il filtro sembra un dettaglio SQL. È il
+          problema aperto più serio del settore.
+        </p>
+
+        <p>
+          Il motivo è strutturale: il grafo è stato costruito sull'insieme
+          <em>completo</em> dei punti. Se cancelli mentalmente il 99% dei nodi
+          perché non passano il filtro, quello che resta non è un grafo
+          navigabile — è polvere di grafo, con componenti sconnesse fra le quali
+          una ricerca avida non può passare.
+        </p>
+
+        <div class="strategie">
+          <div>
+            <h5>post-filtro</h5>
+            <p>
+              Cerchi i primi 10 nel grafo, poi butti via quelli che non passano
+              il filtro.
+            </p>
+            <p class="esito">
+              Con filtri selettivi restituisce due risultati invece di dieci, o
+              zero. È il <em>recall cliff</em>: non degrada, precipita.
+            </p>
+          </div>
+          <div>
+            <h5>pre-filtro</h5>
+            <p>
+              Selezioni prima le righe ammesse, poi fai una scansione esatta
+              solo su quelle.
+            </p>
+            <p class="esito">
+              Perfetto se il filtro lascia poche migliaia di righe. Se ne lascia
+              dieci milioni, sei tornato al punto di partenza.
+            </p>
+          </div>
+          <div>
+            <h5>filtro nella visita</h5>
+            <p>
+              Attraversi il grafo normalmente, ma conti come risultati solo i
+              nodi che passano il filtro — usando gli altri come ponti.
+            </p>
+            <p class="esito">
+              È la strada giusta, ed è quella che stanno prendendo tutti. Costa
+              una visita più lunga e una scansione che non sa quando fermarsi.
+            </p>
+          </div>
+        </div>
+
+        <p>
+          La terza strategia è quella che oggi trovi nei sistemi seri, sotto
+          nomi diversi. In <code>pgvector</code>, dalla versione 0.8, si chiama
+          <em>iterative index scan</em>: invece di estrarre un numero fisso di
+          candidati e poi filtrare, il pianificatore continua a chiedere
+          all'indice finché non ha abbastanza righe che passano il
+          <code>WHERE</code>.
+        </p>
+
+        <div class="codice" data-lang="sql">
+          <pre><code><span class="c">-- Senza questo, un WHERE selettivo può restituire 3 righe su 10 richieste:</span>
+<span class="c">-- l'indice ne ha proposte 40 (ef_search) e il filtro ne ha uccise 37.</span>
+<span class="evid"><span class="k">SET</span> hnsw.iterative_scan = <span class="s">'relaxed_order'</span>;</span>
+<span class="k">SET</span> hnsw.ef_search = <span class="n">100</span>;
+
+<span class="k">SELECT</span> id, titolo
+<span class="k">FROM</span> documenti
+<span class="k">WHERE</span> lingua = <span class="s">'it'</span> <span class="k">AND</span> pubblicato_il &gt;= <span class="s">'2026-01-01'</span>
+<span class="k">ORDER</span> <span class="k">BY</span> embedding &lt;=&gt; <span class="f">query_embedding</span>()
+<span class="k">LIMIT</span> <span class="n">10</span>;</code></pre>
+          <p class="didascalia">
+            <code>&lt;=&gt;</code> è la distanza coseno. Le due varianti:
+            <code>strict_order</code> garantisce l'ordinamento esatto per
+            distanza, <code>relaxed_order</code> lo allenta un po' in cambio di
+            velocità. La differenza si vede solo con filtri molto selettivi —
+            che è esattamente quando conta.
+          </p>
+        </div>
+
+        <h2>Le trappole</h2>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Misurare i QPS senza dichiarare il recall</span
+            >
+          </h4>
+          <p>
+            «Il nostro indice fa 8 000 query al secondo» è un'affermazione
+            <strong>priva di contenuto</strong>: abbassando
+            <code>ef_search</code> a 1 se ne fanno molte di più, restituendo
+            spazzatura. Ogni numero di prestazioni in questo campo è una coppia
+            <em>(recall, latenza)</em>, e i confronti fra sistemi si fanno a
+            parità di recall — di solito 0,95 o 0,99. Un benchmark che pubblica
+            solo la latenza sta vendendo, non misurando.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">L'indice esiste, la query non lo usa</span>
+          </h4>
+          <p>
+            Un indice vettoriale è costruito <em>per una metrica sola</em>. In
+            <code>pgvector</code> l'indice creato con
+            <code>vector_cosine_ops</code> serve l'operatore
+            <code>&lt;=&gt;</code> e nessun altro: se la query usa
+            <code>&lt;-&gt;</code> (distanza L2) il pianificatore ignora
+            l'indice in silenzio e fa una scansione sequenziale. Non ricevi
+            nessun avviso — solo un servizio che diventa cento volte più lento.
+            <code>EXPLAIN ANALYZE</code> è l'unica difesa, ed è la prima cosa da
+            guardare quando «l'indice non serve a niente».
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Credere che il grafo si possa aggiornare</span>
+          </h4>
+          <p>
+            HNSW gestisce bene gli inserimenti e
+            <strong>male le cancellazioni</strong>: togliere un nodo
+            significherebbe ricucire gli archi che lo attraversavano, quindi le
+            implementazioni si limitano a marcarlo come morto. Il nodo resta nel
+            grafo, viene visitato, costa distanze, e semplicemente non compare
+            fra i risultati. Un carico con molti aggiornamenti degrada in modo
+            silenzioso — il recall scende mentre la latenza sale — e l'unica
+            cura è la ricostruzione periodica dell'indice.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Confrontare coseno e L2 senza normalizzare</span
+            >
+          </h4>
+          <p>
+            Se i vettori sono normalizzati a lunghezza 1, l'ordinamento per
+            distanza coseno, per prodotto interno e per distanza euclidea è
+            <em>lo stesso</em>, e la scelta della metrica è irrilevante per il
+            risultato. Se non lo sono, sono tre ricerche diverse — con L2 che
+            privilegia i vettori di modulo simile e il prodotto interno che
+            privilegia quelli lunghi. Molti modelli restituiscono già vettori
+            normalizzati, alcuni no: verificarlo con un
+            <code>norm(v)</code> costa un secondo e spiega una quantità
+            sorprendente di risultati «inspiegabili».
+          </p>
+        </aside>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Da dove partire, davvero</span>
+          </h4>
+          <p>
+            Sotto il milione di vettori,
+            <strong>non costruire un indice</strong>: una scansione esatta con
+            <code>numpy</code> o <code>pgvector</code> senza indice sta in
+            decine di millisecondi, è sempre corretta e non ha parametri da
+            sbagliare. Fra un milione e cento milioni, HNSW in memoria —
+            <code>pgvector</code> se i dati sono già in PostgreSQL, altrimenti
+            un motore dedicato. Oltre, o se la RAM è il vincolo, quantizzazione
+            più DiskANN. E in ogni caso: misura il recall <em>prima</em> di
+            mettere in produzione, perché dopo non lo misurerà nessuno.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Nella ricerca testuale, l'approccio che vince quasi sempre non è né
+            vettoriale né lessicale, ma la loro fusione: BM25 e ricerca densa in
+            parallelo, risultati combinati con
+            <em>reciprocal rank fusion</em>. La ragione è che sbagliano in modo
+            diverso — il vettoriale non trova un codice prodotto o un nome
+            proprio raro, il lessicale non trova un sinonimo. Se un giorno ti
+            sembrerà che gli embedding abbiano reso obsoleto BM25, quel giorno
+            cerca «hybrid search» prima di riscrivere tutto.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Il costo della ricerca esatta è <em>N</em> × <em>d</em>: con un
+            milione di vettori a 768 dimensioni sono 300 ms per query, quattro
+            ordini di grandezza sopra il budget.
+          </li>
+          <li>
+            In alta dimensione le distanze si concentrano, la potatura non pota
+            più, e una struttura esatta può costare <em>più</em> della scansione
+            lineare: non è un difetto di implementazione, è teoria.
+          </li>
+          <li>
+            Il recall smette di essere un errore e diventa un parametro: è
+            accettabile perché la verità di riferimento — l'embedding — era già
+            approssimata.
+          </li>
+          <li>
+            HNSW è una skip list in uno spazio metrico: livelli sparsi per i
+            salti lunghi, livello 0 denso per la rifinitura, discesa avida in
+            mezzo.
+          </li>
+          <li>
+            Dei tre parametri, solo <code>ef_search</code> si cambia a caldo —
+            ed è quello che compra recall a prezzo lineare, contro un guadagno
+            che si schiaccia contro 1.
+          </li>
+          <li>
+            La quantizzazione serve a <em>non perdere</em> i candidati, non a
+            ordinarli: da sola perde, con il rescoring recupera quasi tutto.
+          </li>
+          <li>
+            Il filtro sui metadati è il problema serio: post-filtrare produce un
+            precipizio di recall, e la soluzione è filtrare <em>dentro</em> la
+            visita del grafo.
+          </li>
+          <li>
+            Un numero di prestazioni senza il recall accanto non significa
+            niente.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >Hybrid search: perché BM25 non è morto e come si fondono due
+              classifiche</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Come nasce un embedding: dal modello al vettore, e cosa si perde
+              per strada</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
