@@ -1,0 +1,3368 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Il gergo del mestiere · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 5,
+        "titolo": "Il gergo del mestiere",
+        "sottotitolo": "Le parole che sentirai al lavoro, e cosa vogliono dire davvero",
+        "area": "mestiere",
+        "tag": ["mestiere", "cultura", "metodologie", "tool"],
+        "data": "2026-07-25",
+        "minuti": 30,
+        "sommario": "Il dizionario del lavoro informatico in otto famiglie: il tempo e il prodotto, il codice che invecchia, la consegna, l'affidabilità, l'architettura distribuita, dati e sicurezza, i nomi propri diventati nomi comuni (Slack, Jira, Grafana, PagerDuty…) e le leggi non scritte. Per ogni voce: cosa significa, perché quel nome, e la frase in cui la sentirai."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — il glossario a voci.
+         Ogni voce è un <div class="voce"> dentro un <dl class="glossario">:
+         termine, descrizione, e la frase reale in cui lo si incontra. */
+
+      .glossario {
+        margin: var(--s3) 0 var(--s5);
+      }
+      .glossario .voce {
+        padding: var(--s2) 0;
+        border-top: 1px solid var(--filo);
+      }
+      .glossario .voce:last-child {
+        border-bottom: 1px solid var(--filo);
+      }
+      .glossario dt {
+        margin: 0;
+        font-family: var(--sans);
+        font-size: 17px;
+        font-weight: 650;
+        line-height: 1.4;
+        color: var(--accento);
+      }
+      .glossario dt .orig {
+        margin-left: 8px;
+        font-family: var(--serif);
+        font-size: 15px;
+        font-weight: 400;
+        font-style: italic;
+        color: var(--testo-tenue);
+      }
+      .glossario dd {
+        margin: 6px 0 0;
+        padding: 0;
+      }
+      .glossario dd.frase {
+        margin-top: var(--s1);
+        padding-left: var(--s2);
+        border-left: 2px solid var(--filo);
+        font-family: var(--sans);
+        font-size: 15px;
+        line-height: 1.6;
+        color: var(--testo-tenue);
+      }
+
+      /* I gruppi della sezione sui nomi propri: un h3 fa da etichetta,
+         il glossario che segue gli sta subito sotto. */
+      .corpo h3 + .glossario {
+        margin-top: var(--s2);
+      }
+
+      @media print {
+        .glossario .voce {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Mestiere ·
+          <span class="numero">Lezione 05</span>
+        </p>
+
+        <h1>Il gergo del mestiere</h1>
+
+        <p class="sottotitolo">
+          Le parole che sentirai al lavoro, e cosa vogliono dire davvero
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-25">25 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>30 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">mestiere</span>
+          <span class="tag">cultura</span>
+          <span class="tag">metodologie</span>
+          <span class="tag">tool</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          Il primo giorno di stage nessuno ti chiederà la complessità
+          ammortizzata di un <em>array</em> dinamico. Ti diranno che la
+          <em>story</em> è ancora nel <em>backlog</em>, che il <em>build</em> è
+          rosso, che il <em>deploy</em> è in <em>freeze</em> fino a lunedì e che
+          se ti serve una mano <em>apri un thread su Slack</em>. Ognuna di
+          quelle parole nasconde un concetto che all'università hai visto — o
+          che avresti visto, se l'avessero chiamato così.
+        </p>
+        <p>
+          Questa lezione è un dizionario, ma non alfabetico: i termini sono
+          raccolti in otto famiglie, perché il gergo non è un elenco di sigle, è
+          il sedimento di problemi reali. Sapere <em>perché</em> una parola è
+          nata dice più della sua definizione. Per ogni voce trovi il
+          significato, quando serve la provenienza, e — in grigio — la frase in
+          cui la incontrerai davvero.
+        </p>
+        <p>
+          Non serve impararla a memoria. Serve poterci tornare la settimana in
+          cui qualcuno scrive «<em>è un SEV2, apro un war room</em>» e tu vuoi
+          capire se devi preoccuparti.
+        </p>
+      </div>
+
+      <!-- ================= CORPO ================= -->
+      <main class="corpo">
+        <!-- ============================================================
+             1. ORGANIZZAZIONE
+             ============================================================ -->
+        <h2>Come il lavoro viene tagliato nel tempo, e chi decide cosa</h2>
+
+        <p>
+          Quasi tutto il vocabolario di questa famiglia ha meno di venticinque
+          anni e una data di nascita precisa: febbraio 2001, quando diciassette
+          persone riunite in una località sciistica dello Utah firmarono il
+          <em>Manifesto per lo sviluppo agile del software</em>. Reagivano a un
+          modo di lavorare — specifiche complete prima di scrivere una riga,
+          consegna dopo diciotto mesi — che falliva con una regolarità
+          imbarazzante. La loro risposta fu: consegnare pezzi piccoli, spesso, e
+          correggere la rotta.
+        </p>
+
+        <p>
+          Vent'anni dopo, quelle idee sono diventate un'industria di certificati
+          e riti, e il gergo si è irrigidito. Ma sotto ogni parola c'è ancora il
+          problema originale, e riconoscerlo è metà del lavoro.
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Sprint <span class="orig">scatto</span></dt>
+            <dd>
+              Una finestra di tempo di lunghezza fissa — di solito due settimane
+              — in cui la squadra prende un pacchetto di lavoro e si impegna a
+              non cambiarlo in corsa. Il punto non è la velocità, malgrado il
+              nome: è che la scadenza <em>non si sposta</em>. Se il lavoro non
+              entra, si taglia il lavoro, non la data.
+            </dd>
+            <dd class="frase">
+              «Questo non entra nello sprint, lo mettiamo nel prossimo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Backlog <span class="orig">arretrato</span></dt>
+            <dd>
+              La lista ordinata di tutto ciò che si <em>potrebbe</em> fare. Non
+              è un elenco di promesse: è una coda di priorità in cui solo le
+              prime voci sono davvero definite. Le altre stanno lì per non
+              essere dimenticate.
+            </dd>
+            <dd class="frase">
+              «Lo mettiamo nel backlog» — spesso un modo cortese per dire
+              <em>mai</em>.
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Refinement <span class="orig">o grooming, rifinitura</span></dt>
+            <dd>
+              La riunione in cui si smonta una voce di backlog finché è chiara
+              abbastanza da poter essere stimata e presa in carico: cosa fa
+              esattamente, cosa non fa, cosa deve essere vero perché sia finita.
+              È la fase in cui si scoprono i tre quarti dei problemi, e per
+              questo saltarla costa sempre più di quanto sembri.
+            </dd>
+            <dd class="frase">
+              «Questa storia non è refinata, non la prendo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>User story <span class="orig">storia utente</span></dt>
+            <dd>
+              La descrizione di un pezzo di lavoro dal punto di vista di chi ne
+              beneficia, non di chi lo scrive. Il formato canonico è «<em
+                >come</em
+              >
+              [ruolo] <em>voglio</em> [azione] <em>così che</em>
+              [beneficio]». Serve a impedire che le specifiche diventino un
+              elenco di dettagli tecnici scollegati da un motivo.
+            </dd>
+            <dd class="frase">
+              «Come amministratore voglio esportare gli utenti in CSV così da
+              poterli passare all'ufficio contabilità.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Epic <span class="orig">epica</span></dt>
+            <dd>
+              Un contenitore di storie: un obiettivo troppo grande per un solo
+              sprint, che si spezza in pezzi consegnabili. Sopra ancora ci sono
+              le <em>initiative</em> o i <em>theme</em>, a seconda di quanto è
+              barocca l'azienda.
+            </dd>
+            <dd class="frase">
+              «Quella storia sta sotto l'epic del checkout.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Story point <span class="orig">punto storia</span></dt>
+            <dd>
+              Un'unità di <em>sforzo relativo</em>: non ore, ma «quanto è grossa
+              questa rispetto a quella». Si usa spesso la scala di Fibonacci (1,
+              2, 3, 5, 8, 13) proprio perché diventa rada in fretta — fra 8 e 13
+              non c'è nulla, e questo impedisce discussioni sulla differenza fra
+              9 e 10, che nessuno saprebbe giustificare.
+            </dd>
+            <dd class="frase">
+              «Per me è un 5, però se dobbiamo toccare anche il servizio di
+              autenticazione allora è un 8.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Velocity <span class="orig">velocità</span></dt>
+            <dd>
+              La media dei punti chiusi per sprint. Serve a una cosa sola:
+              prevedere quanto lavoro entrerà nel prossimo sprint. Non misura la
+              bravura di nessuno, e confrontare la velocity di due squadre
+              diverse è come confrontare due temperature misurate con termometri
+              tarati a caso.
+            </dd>
+            <dd class="frase">
+              «La nostra velocity è intorno a 30, quindi prendere 45 punti non
+              ha senso.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Definition of Done
+              <span class="orig">DoD, definizione di finito</span>
+            </dt>
+            <dd>
+              La lista condivisa di cosa deve essere vero perché «fatto» voglia
+              dire la stessa cosa per tutti: test scritti, code review passata,
+              documentazione aggiornata, rilasciato in staging. Esiste perché
+              «ho finito» è la frase più ambigua del mestiere.
+            </dd>
+            <dd class="frase">
+              «Tecnicamente funziona, ma per la DoD non è done: manca il test di
+              integrazione.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Acceptance criteria
+              <span class="orig">criteri di accettazione</span>
+            </dt>
+            <dd>
+              La DoD vale per tutte le storie; i criteri di accettazione valgono
+              per <em>questa</em> storia. Sono le condizioni verificabili che
+              rendono la storia accettata da chi l'ha chiesta — idealmente
+              scritte prima di iniziare, così da non poter essere aggiustate a
+              posteriori.
+            </dd>
+            <dd class="frase">
+              «Nei criteri di accettazione non c'era la paginazione, quindi è
+              un'altra storia.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Spike</dt>
+            <dd>
+              Un pezzo di lavoro il cui prodotto è una <em>risposta</em>, non
+              del codice: si dedica un tempo limitato a capire se una strada è
+              percorribile, e alla fine si butta via quello che si è scritto. Il
+              nome viene dall'Extreme Programming: un chiodo piantato dritto
+              attraverso il problema per vedere quanto è spesso.
+            </dd>
+            <dd class="frase">
+              «Facciamo uno spike di due giorni per capire se la libreria regge
+              il carico.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Timebox</dt>
+            <dd>
+              Il tempo massimo che ci si concede su una cosa, deciso
+              <em>prima</em>. Quando scade, si smette e si decide che fare,
+              anche se non si è finito. È l'antidoto alla ricerca che si mangia
+              una settimana senza che nessuno se ne accorga.
+            </dd>
+            <dd class="frase">
+              «Timeboxiamo l'indagine a mezza giornata, poi vediamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Kanban <span class="orig">giapponese: cartellino</span></dt>
+            <dd>
+              L'alternativa allo sprint: niente finestre fisse, un flusso
+              continuo di voci che attraversano colonne (<em>da fare</em>,
+              <em>in corso</em>, <em>in review</em>, <em>fatto</em>) con un
+              <strong>WIP limit</strong>, cioè un tetto al numero di lavori
+              aperti contemporaneamente. Nasce nelle fabbriche Toyota degli anni
+              Cinquanta.
+            </dd>
+            <dd class="frase">
+              «La colonna review ha il WIP a 3 ed è piena: prima di prenderne
+              un'altra, andiamo a rivedere quelle lì.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Stand-up <span class="orig">o daily, riunione in piedi</span>
+            </dt>
+            <dd>
+              I quindici minuti quotidiani in cui ognuno dice cosa ha fatto,
+              cosa farà e cosa lo blocca. Si chiama così perché in origine si
+              faceva
+              <em>letteralmente in piedi</em>: stare scomodi è il modo più
+              affidabile di tenerla corta.
+            </dd>
+            <dd class="frase">
+              «Ne parliamo dopo lo stand-up, non allunghiamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Retrospettiva <span class="orig">retro</span></dt>
+            <dd>
+              La riunione di fine sprint dedicata non al prodotto ma al
+              <em>modo di lavorare</em>: cosa è andato bene, cosa no, cosa
+              cambiamo. È l'unico rito che rende il processo modificabile
+              dall'interno; quando muore, quello che resta è burocrazia.
+            </dd>
+            <dd class="frase">
+              «Portiamolo in retro, non è un problema di questa storia ma di
+              come lavoriamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Demo <span class="orig">o sprint review</span></dt>
+            <dd>
+              La riunione in cui si <em>mostra</em> il lavoro funzionante a chi
+              l'ha chiesto. La regola non scritta: si mostra software che gira,
+              non diapositive che raccontano software.
+            </dd>
+            <dd class="frase">
+              «Alla demo di venerdì lo facciamo vedere dal vivo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Blocker <span class="orig">bloccante</span></dt>
+            <dd>
+              Qualcosa che impedisce fisicamente di procedere: un permesso che
+              non arriva, un'API di un'altra squadra che non esiste ancora, un
+              ambiente rotto. Dichiarare un blocker non è ammettere una
+              debolezza, è la ragione per cui lo stand-up esiste.
+            </dd>
+            <dd class="frase">
+              «Sono bloccato sulle credenziali di staging, mi serve una mano.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Escalation</dt>
+            <dd>
+              Portare un problema al livello gerarchico o di competenza
+              superiore, perché a questo livello non si risolve. In un'azienda
+              sana è una procedura normale e definita; in una malata è vissuta
+              come una denuncia.
+            </dd>
+            <dd class="frase">
+              «Se entro domani non risponde il fornitore, escaliamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Stakeholder <span class="orig">portatore d'interesse</span></dt>
+            <dd>
+              Chiunque subisca le conseguenze di quello che costruisci e possa
+              legittimamente dire la sua: il cliente, il commerciale, l'ufficio
+              legale, l'assistenza. Individuarli presto è la differenza fra una
+              consegna e una sorpresa.
+            </dd>
+            <dd class="frase">
+              «Prima di decidere il formato dell'export sentiamo gli stakeholder
+              del customer care.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>PO, PM, EM, TL</dt>
+            <dd>
+              I ruoli intorno a chi scrive codice. Il
+              <strong>Product Owner</strong> decide <em>cosa</em> si fa e in che
+              ordine (proprietario del backlog); il
+              <strong>Product Manager</strong> guarda più lontano — mercato,
+              utenti, strategia; l'<strong>Engineering Manager</strong> è
+              responsabile delle <em>persone</em> (crescita, carichi,
+              assunzioni) più che del codice; il <strong>Tech Lead</strong> è
+              responsabile delle scelte tecniche di una squadra e di solito
+              scrive ancora codice. In aziende piccole una persona sola indossa
+              tre di questi cappelli.
+            </dd>
+            <dd class="frase">
+              «Sul cosa decide il PO, sul come decidiamo noi con il TL.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              DRI <span class="orig">directly responsible individual</span>
+            </dt>
+            <dd>
+              La singola persona con nome e cognome responsabile di una cosa.
+              Nasce in Apple e si diffonde perché risolve la patologia più
+              comune delle riunioni: tutti d'accordo, nessuno che agisce. Il
+              cugino più burocratico è la matrice <strong>RACI</strong> (chi
+              esegue, chi risponde, chi va consultato, chi va informato).
+            </dd>
+            <dd class="frase">«Chi è il DRI di questa migrazione?»</dd>
+          </div>
+
+          <div class="voce">
+            <dt>OKR <span class="orig">objectives and key results</span></dt>
+            <dd>
+              Un obiettivo qualitativo («rendere l'onboarding indolore») più
+              due-tre risultati numerici che dicono se lo hai raggiunto («il 60%
+              dei nuovi utenti completa la registrazione in meno di due
+              minuti»). Nati a Intel, resi famosi da Google. Il
+              <strong>KPI</strong> è più semplice: un indicatore che si guarda
+              in continuo, senza necessariamente un obiettivo attaccato.
+            </dd>
+            <dd class="frase">
+              «Questa feature non muove nessun key result del trimestre.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>MVP <span class="orig">minimum viable product</span></dt>
+            <dd>
+              La versione più piccola che permette di <em>imparare</em> qualcosa
+              di vero dagli utenti. Il fraintendimento universale è leggere
+              <em>minimum</em> e ignorare <em>viable</em>: un MVP che non
+              funziona non insegna niente, insegna solo che non funziona.
+            </dd>
+            <dd class="frase">
+              «Per l'MVP niente notifiche push, vediamo prima se lo usa
+              qualcuno.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Scope creep <span class="orig">dilatazione del perimetro</span>
+            </dt>
+            <dd>
+              La crescita silenziosa dei requisiti a lavoro già iniziato, un
+              «giusto un dettaglio» alla volta, finché la stima iniziale è
+              ridicola. Non si combatte dicendo di no a tutto, ma rendendo ogni
+              aggiunta <em>visibile</em>: se entra qualcosa, esce qualcos'altro.
+            </dd>
+            <dd class="frase">
+              «Va bene aggiungerlo, ma è scope creep: cosa togliamo?»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Gold plating <span class="orig">doratura</span></dt>
+            <dd>
+              Lo scope creep che ti infliggi da solo: rifinire oltre ciò che
+              serviva, perché è più divertente. Il pannello di configurazione
+              generico per un'opzione che cambierà una volta in tre anni.
+            </dd>
+            <dd class="frase">
+              «Bello, ma è gold plating: nessuno ha chiesto i temi
+              personalizzati.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Bandwidth, capacity <span class="orig">banda, capienza</span>
+            </dt>
+            <dd>
+              Metafore prese dalle reti per dire «tempo e attenzione
+              disponibili». <em>Capacity</em> è la quantità di lavoro che la
+              squadra può assorbire nello sprint (tenuto conto di ferie e
+              riunioni); <em>bandwidth</em> è la stessa cosa detta della singola
+              persona.
+            </dd>
+            <dd class="frase">
+              «Questa settimana non ho bandwidth per una review seria.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Triage</dt>
+            <dd>
+              Parola presa dalla medicina d'emergenza: smistare le segnalazioni
+              in arrivo per urgenza e competenza, senza risolverle. Chi fa
+              triage decide cosa merita attenzione oggi, non cosa è più
+              interessante.
+            </dd>
+            <dd class="frase">
+              «Il lunedì mattina facciamo triage delle issue arrivate nel
+              weekend.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Sync e async <span class="orig">sincrono e asincrono</span></dt>
+            <dd>
+              Lo stesso vocabolario della concorrenza applicato alle persone:
+              <em>sync</em> è una comunicazione che richiede entrambi presenti
+              nello stesso momento (riunione, chiamata), <em>async</em> è quella
+              che lascia un messaggio e prosegue (documento, thread, pull
+              request). La regola aziendale sana: async per default, sync quando
+              serve davvero — perché una riunione da otto persone costa otto
+              ore, non una.
+            </dd>
+            <dd class="frase">
+              «Non serve una call, scrivo un documento e lo commentiamo in
+              async.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>RFC e design doc</dt>
+            <dd>
+              <em>Request for Comments</em>: un documento che propone una scelta
+              tecnica e viene commentato prima che il codice esista. Il nome
+              viene dai documenti fondativi di Internet, del 1969, scelto
+              apposta perché suonasse umile e discutibile. Il cugino
+              <strong>ADR</strong> (<em>Architecture Decision Record</em>) è più
+              piccolo e serve a registrare una decisione già presa, con il
+              contesto e le alternative scartate: sei mesi dopo dice
+              <em>perché</em>, che è l'informazione che il codice non conserva.
+            </dd>
+            <dd class="frase">
+              «Prima di scrivere una riga metti giù un design doc, così ne
+              discutiamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Dogfooding <span class="orig">eating your own dog food</span>
+            </dt>
+            <dd>
+              Usare in azienda il prodotto che si vende. Nasce da un memo
+              interno Microsoft del 1988 e resta il metodo più economico per
+              scoprire i difetti che nessun test rivela — quelli di
+              frustrazione.
+            </dd>
+            <dd class="frase">
+              «Facciamo dogfooding della nuova console da due settimane e già si
+              vede cosa non torna.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Onboarding e ramp-up</dt>
+            <dd>
+              L'<em>onboarding</em> è il processo con cui l'azienda ti mette in
+              condizione di lavorare (accessi, ambiente, contesto); il
+              <em>ramp-up</em> è la tua curva personale di ripresa, il tempo che
+              serve a diventare produttivi. Un buon indicatore della salute
+              tecnica di un'azienda è quanto ci metti a mandare in produzione la
+              prima modifica.
+            </dd>
+            <dd class="frase">
+              «Il mio ramp-up sarà di un mese: la codebase è enorme.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Si stima in punti e non in ore, ed è una decisione
+              deliberata</span
+            >
+          </h4>
+          <p>
+            Gli esseri umani sono pessimi a stimare durate assolute e discreti a
+            stimare <em>rapporti</em>: nessuno sa dire se una cosa richiede sei
+            o nove ore, ma quasi tutti sanno dire se è più grossa di quella di
+            ieri. I punti sfruttano questa asimmetria. C'è anche un motivo
+            politico: una stima in ore diventa immediatamente una promessa
+            contrattuale davanti a un manager, un numero astratto molto meno. Il
+            prezzo è che i punti sono intraducibili fuori dalla squadra che li
+            ha usati — e prima o poi qualcuno cercherà comunque di convertirli
+            in giornate-uomo.
+          </p>
+        </aside>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">Scrum a sprint contro Kanban a flusso</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Lo sprint ti dà</h5>
+              <ul>
+                <li>
+                  Un ritmo prevedibile e una data attorno a cui pianificare
+                </li>
+                <li>
+                  Un impegno stabile: dentro la finestra le priorità non si
+                  ribaltano ogni mattina
+                </li>
+                <li>
+                  Momenti fissi di ispezione (demo, retro) che è difficile
+                  saltare
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Il flusso ti dà</h5>
+              <ul>
+                <li>
+                  Reazione immediata all'urgenza: nessuna finestra da aspettare
+                </li>
+                <li>
+                  Nessuna cerimonia di pianificazione da ripetere ogni due
+                  settimane
+                </li>
+                <li>
+                  Meno teatro sulle stime, più attenzione al tempo di
+                  attraversamento
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            La regola pratica: chi ha un flusso di lavoro
+            <em>imprevedibile in arrivo</em> (assistenza, infrastruttura,
+            incidenti) sta meglio a Kanban; chi costruisce funzionalità
+            pianificabili sta meglio a sprint. Metà delle squadre che dicono di
+            fare Scrum, in realtà, fa Kanban con le riunioni di Scrum.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >La velocity usata come metrica di produttività</span
+            >
+          </h4>
+          <p>
+            Nel momento esatto in cui la velocity diventa un obiettivo da
+            aumentare, smette di misurare qualcosa: basta gonfiare le stime. È
+            la
+            <em>legge di Goodhart</em> in azione — quando una misura diventa un
+            bersaglio, cessa di essere una buona misura — e la incontrerai in
+            dieci varianti diverse: righe di codice, numero di commit, ticket
+            chiusi, copertura dei test. Nessuna di queste misura valore
+            consegnato; tutte sono banali da falsare.
+          </p>
+        </aside>
+
+        <div class="esempio">
+          <p>
+            Una frase reale di stand-up, tradotta:
+            <em
+              >«Ho finito la storia del filtro ma non è done, manca la review;
+              oggi prendo lo spike sull'export, timeboxato a mezza giornata.
+              Sono bloccato sulle credenziali di staging.»</em
+            >
+          </p>
+          <p>
+            Cioè: il codice funziona ma non ha ancora superato il controllo dei
+            colleghi, quindi non conta come finito; oggi passerà mezza giornata
+            a indagare una fattibilità e alla scadenza smetterà comunque; e c'è
+            una cosa che qualcun altro deve sbloccare, resa pubblica apposta
+            perché qualcuno la raccolga.
+          </p>
+        </div>
+
+        <!-- ============================================================
+             2. IL CODICE CHE INVECCHIA
+             ============================================================ -->
+        <h2>Il codice che invecchia: il vocabolario della qualità</h2>
+
+        <p>
+          All'università il codice nasce, viene valutato e muore nel giro di tre
+          settimane. Al lavoro il codice <em>resta</em>, e resta molto più a
+          lungo di chi l'ha scritto. Tutto questo vocabolario esiste per parlare
+          di un oggetto che invecchia in mezzo a persone che cambiano.
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Debito tecnico <span class="orig">technical debt</span></dt>
+            <dd>
+              Il costo futuro di una scelta presa oggi per andare più in fretta.
+              Come un debito vero, ha un <em>interesse</em>: ogni modifica
+              successiva in quella zona costa un po' di più. La metafora è di
+              Ward Cunningham (1992), e serviva a spiegare ai non tecnici perché
+              conveniva a volte fermarsi a sistemare.
+            </dd>
+            <dd class="frase">
+              «Prendiamoci il debito adesso, ma segniamolo: dopo il rilascio lo
+              paghiamo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Legacy <span class="orig">eredità</span></dt>
+            <dd>
+              Il codice che c'era prima di te e che nessuno vuole toccare. La
+              definizione più tagliente è di Michael Feathers:
+              <em>legacy è il codice senza test</em> — perché senza test non
+              puoi cambiarlo sapendo se l'hai rotto. La definizione più cinica,
+              e altrettanto vera: legacy è il codice che genera fatturato.
+            </dd>
+            <dd class="frase">
+              «Quel modulo è legacy, ci mettiamo le mani solo se costretti.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Greenfield e brownfield
+              <span class="orig">campo verde, campo bonificato</span>
+            </dt>
+            <dd>
+              Termini presi dall'edilizia. <em>Greenfield</em> è partire da
+              zero, senza vincoli: raro e inebriante. <em>Brownfield</em> è
+              costruire su un terreno già occupato da qualcos'altro, che va
+              demolito o aggirato — cioè il 90% del lavoro vero.
+            </dd>
+            <dd class="frase">
+              «Non è un greenfield: dobbiamo convivere con l'API vecchia per due
+              anni.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Refactoring</dt>
+            <dd>
+              Cambiare la struttura interna del codice
+              <strong>senza cambiarne il comportamento osservabile</strong>,
+              tipicamente a piccoli passi verificati dai test. La definizione
+              precisa è di Martin Fowler, ed è più stretta dell'uso comune: se
+              il comportamento cambia, non è refactoring, è una modifica.
+            </dd>
+            <dd class="frase">
+              «Prima refactorizzo per isolare il calcolo, poi aggiungo l'IVA:
+              due commit separati.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Code smell <span class="orig">cattivo odore</span></dt>
+            <dd>
+              Un indizio di superficie che qualcosa sotto non va: un metodo di
+              trecento righe, una classe che sa troppo, lo stesso blocco copiato
+              in cinque posti. Non è un errore — il programma funziona — ma è il
+              punto dove i problemi tenderanno a comparire.
+            </dd>
+            <dd class="frase">
+              «Cinque parametri booleani di fila è un bel code smell.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Big ball of mud, spaghetti code</dt>
+            <dd>
+              Due nomi per l'assenza di architettura: tutto dipende da tutto,
+              non esistono confini, ogni modifica ha effetti a distanza. «Grande
+              palla di fango» è il titolo di un articolo del 1997 che la
+              descriveva, con una punta di rassegnazione, come
+              <em>l'architettura più diffusa al mondo</em>.
+            </dd>
+            <dd class="frase">
+              «È una big ball of mud: non c'è un punto giusto dove mettere
+              questa funzione.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>YAGNI, DRY, KISS</dt>
+            <dd>
+              Tre acronimi-slogan. <strong>YAGNI</strong> (<em
+                >You Aren't Gonna Need It</em
+              >): non costruire l'astrazione per il caso che forse arriverà.
+              <strong>DRY</strong> (<em>Don't Repeat Yourself</em>): una
+              conoscenza, una sola rappresentazione nel sistema — nota che parla
+              di conoscenza, non di righe uguali. <strong>KISS</strong> (<em
+                >Keep It Simple, Stupid</em
+              >): fra due soluzioni che funzionano, vince la più noiosa.
+            </dd>
+            <dd class="frase">
+              «Non serve una factory: YAGNI, c'è un solo tipo e ci resterà.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Over-engineering</dt>
+            <dd>
+              Costruire per un problema più grande di quello che si ha. Il costo
+              non è il tempo speso: è che ogni astrazione inutile va capita,
+              mantenuta e aggirata da chiunque passi di lì per i prossimi cinque
+              anni.
+            </dd>
+            <dd class="frase">
+              «Tre livelli di interfacce per un CRUD è over-engineering.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Boilerplate</dt>
+            <dd>
+              Il codice che va scritto sempre uguale perché il linguaggio o il
+              framework lo pretende, senza che esprima niente di specifico. Il
+              nome viene dalle lastre di metallo con cui, nell'Ottocento, le
+              agenzie distribuivano testi già composti ai giornali locali:
+              contenuto pronto da stampare identico ovunque.
+            </dd>
+            <dd class="frase">
+              «Il 70% di questa classe è boilerplate, lo genera l'IDE.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Glue code <span class="orig">codice colla</span></dt>
+            <dd>
+              Il codice che non fa niente di interessante e serve solo a far
+              parlare due pezzi che non erano stati pensati insieme: conversioni
+              di formato, adattatori, traduzioni di errori. Non è codice di
+              serie B — è dove si annidano gli errori più costosi, perché
+              nessuno lo guarda.
+            </dd>
+            <dd class="frase">
+              «È tutto glue code fra il gestionale e il nostro modello.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Hardcoded, magic number</dt>
+            <dd>
+              Un valore scritto direttamente nel codice invece che in una
+              configurazione o in una costante con un nome. Il
+              <em>magic number</em> è il caso peggiore: un <code>86400</code> in
+              mezzo a un'espressione, senza che nulla dica che sono i secondi in
+              un giorno.
+            </dd>
+            <dd class="frase">
+              «L'URL è hardcoded, in staging punta ancora alla produzione.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Happy path, edge case, corner case</dt>
+            <dd>
+              L'<em>happy path</em> è lo scenario in cui va tutto bene: dati
+              validi, rete presente, utente collaborativo. L'<em>edge case</em>
+              è il valore ai limiti (zero elementi, stringa vuota, ultimo giorno
+              del mese); il <em>corner case</em> è la combinazione di due o più
+              condizioni estreme insieme — il 29 febbraio, alle 2 di notte,
+              durante il cambio d'ora.
+            </dd>
+            <dd class="frase">
+              «Funziona sull'happy path, ma con la lista vuota esplode.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Regressione</dt>
+            <dd>
+              Qualcosa che funzionava e ha smesso di funzionare a causa di una
+              modifica. È la categoria di errore più temuta perché tradisce una
+              fiducia: la funzionalità era considerata chiusa. I
+              <em>test di regressione</em> sono la rete che si costruisce dopo
+              ogni caduta.
+            </dd>
+            <dd class="frase">
+              «Non è un bug nuovo, è una regressione introdotta dalla 2.4.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Flaky test <span class="orig">test ballerino</span></dt>
+            <dd>
+              Un test che a volte passa e a volte no, a parità di codice. È più
+              dannoso di un test assente, perché insegna alla squadra a ignorare
+              il rosso — e il giorno che il rosso è vero, nessuno se ne accorge.
+              Cause tipiche: dipendenza dal tempo, dall'ordine di esecuzione, o
+              da una risorsa condivisa.
+            </dd>
+            <dd class="frase">
+              «È flaky, rilancia la pipeline» — la frase che precede i disastri.
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Coverage <span class="orig">copertura</span></dt>
+            <dd>
+              La percentuale di righe (o rami) eseguite almeno una volta dai
+              test. Dice dove i test <em>non</em> sono passati, e in questo è
+              utile; non dice se quelli che sono passati verificano qualcosa. Si
+              può avere il 100% di copertura senza una sola asserzione sensata.
+            </dd>
+            <dd class="frase">
+              «Il gate è all'80% di coverage, sotto non passa la pipeline.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Linter, formatter, analisi statica</dt>
+            <dd>
+              Strumenti che leggono il codice senza eseguirlo. Il
+              <em>formatter</em> impone uno stile identico e chiude per sempre
+              le discussioni sull'indentazione; il <em>linter</em> segnala
+              costrutti sospetti; l'<em>analisi statica</em> più seria cerca
+              errori veri (variabili non inizializzate, null dereference,
+              iniezioni SQL).
+            </dd>
+            <dd class="frase">
+              «Il linter si lamenta della variabile non usata, toglila.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Bus factor <span class="orig">o truck factor</span></dt>
+            <dd>
+              Quante persone devono sparire — investite da un autobus, dice la
+              versione macabra dell'origine — perché il progetto si fermi. Bus
+              factor 1 significa che una sola persona sa come funziona quella
+              cosa, ed è un rischio organizzativo prima che tecnico.
+            </dd>
+            <dd class="frase">
+              «Il bus factor del sistema di fatturazione è uno e si chiama
+              Marco.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Ownership, codeowner</dt>
+            <dd>
+              Chi è responsabile di una parte del sistema: ne approva le
+              modifiche, ne risponde quando si rompe, decide la direzione. Su
+              GitHub è letteralmente un file, <code>CODEOWNERS</code>, che
+              assegna automaticamente le review per cartella.
+            </dd>
+            <dd class="frase">
+              «Quella cartella ha come owner il team pagamenti, serve la loro
+              approvazione.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Foot-gun <span class="orig">arma puntata al piede</span></dt>
+            <dd>
+              Un'interfaccia che rende facile e naturale l'errore grave: un
+              parametro opzionale il cui valore di default cancella i dati, un
+              metodo il cui nome suggerisce il contrario di quello che fa. Non è
+              un difetto dell'utente, è un difetto del progetto.
+            </dd>
+            <dd class="frase">
+              «Quel flag è un foot-gun, mettiamolo obbligatorio ed esplicito.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Il debito tecnico è una metafora finanziaria, e non per
+              caso</span
+            >
+          </h4>
+          <p>
+            Ward Cunningham stava lavorando a un software finanziario e doveva
+            spiegare ai suoi committenti perché conveniva rallentare per
+            riorganizzare il codice. Un discorso su eleganza e manutenibilità
+            non avrebbe funzionato; un discorso su
+            <em>capitale e interessi</em> sì, perché era il loro linguaggio. La
+            metafora ha avuto un successo enorme proprio per questo: costruisce
+            un ponte fra chi scrive codice e chi firma i budget. Il suo limite è
+            che, come tutte le metafore riuscite, viene applicata anche dove non
+            regge.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«Debito tecnico» non vuol dire «codice brutto»</span
+            >
+          </h4>
+          <p>
+            Cunningham fu esplicito, anni dopo, nel dire che la sua metafora era
+            stata fraintesa: il debito nasce quando si consegna qualcosa
+            <em>sapendo</em> che la comprensione del problema era ancora
+            parziale, con l'intenzione di tornarci quando si sarà capito meglio.
+            Il codice scritto male per pigrizia o incompetenza non è debito: è
+            solo codice scritto male. La differenza è pratica — il debito è una
+            scelta consapevole che si può calendarizzare e discutere, il
+            pasticcio no.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             3. CONSEGNA
+             ============================================================ -->
+        <h2>Dal commit alla produzione: il vocabolario della consegna</h2>
+
+        <p>
+          Vent'anni fa un rilascio era un evento: un weekend, una sala piena di
+          persone, un piano di ritorno stampato. Oggi le aziende che consegnano
+          bene rilasciano decine di volte al giorno, e tutto il gergo di questa
+          famiglia serve a rendere il rilascio così noioso da non meritare più
+          una riunione.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 700 130"
+            width="700"
+            height="130"
+            role="img"
+            aria-label="La catena dal commit alla produzione: commit, pull request, CI, staging, canary, produzione"
+          >
+            <line
+              x1="40"
+              y1="52"
+              x2="660"
+              y2="52"
+              stroke="#E2DFD8"
+              stroke-width="2"
+            />
+            <g fill="#1B4D6B">
+              <circle cx="40" cy="52" r="7" />
+              <circle cx="164" cy="52" r="7" />
+              <circle cx="288" cy="52" r="7" />
+              <circle cx="412" cy="52" r="7" />
+              <circle cx="536" cy="52" r="7" />
+              <circle cx="660" cy="52" r="7" />
+            </g>
+            <g
+              font-family="Inter, sans-serif"
+              font-size="12"
+              font-weight="600"
+              fill="#1B4D6B"
+              text-anchor="middle"
+            >
+              <text x="40" y="34">commit</text>
+              <text x="164" y="34">pull request</text>
+              <text x="288" y="34">CI</text>
+              <text x="412" y="34">staging</text>
+              <text x="536" y="34">canary</text>
+              <text x="660" y="34">produzione</text>
+            </g>
+            <g
+              font-family="Inter, sans-serif"
+              font-size="11"
+              fill="#6B6862"
+              text-anchor="middle"
+            >
+              <text x="40" y="82">scrivi</text>
+              <text x="164" y="82">ti guardano</text>
+              <text x="288" y="82">build + test</text>
+              <text x="412" y="82">prova</text>
+              <text x="536" y="82">1% del traffico</text>
+              <text x="660" y="82">tutti</text>
+            </g>
+            <g font-family="Inter, sans-serif" font-size="11" fill="#A8442A">
+              <text x="288" y="110" text-anchor="middle">
+                ← qui si torna indietro a costo zero
+              </text>
+              <text x="598" y="110" text-anchor="middle">
+                ← qui serve il rollback
+              </text>
+            </g>
+          </svg>
+          <figcaption>
+            La catena della consegna. Ogni tappa è un filtro più costoso della
+            precedente: l'intero mestiere del rilascio consiste nel far fallire
+            le cose il più a sinistra possibile.
+          </figcaption>
+        </figure>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>
+              Pull request
+              <span class="orig">PR; su GitLab merge request, MR</span>
+            </dt>
+            <dd>
+              La proposta di far confluire un ramo nel ramo principale, aperta
+              alla discussione prima che accada. Il nome è letterale e risale a
+              quando si chiedeva davvero a qualcuno di
+              <em>tirare</em> (<code>git pull</code>) le proprie modifiche.
+            </dd>
+            <dd class="frase">«Ti ho aperto la PR, quando puoi guardala.»</dd>
+          </div>
+
+          <div class="voce">
+            <dt>LGTM, nit, WIP</dt>
+            <dd>
+              Le tre abbreviazioni che vivono nei commenti di review.
+              <strong>LGTM</strong> (<em>looks good to me</em>): approvo.
+              <strong>nit</strong> (da <em>nitpick</em>, pignoleria): un rilievo
+              minore che non blocca l'approvazione — dirlo esplicitamente evita
+              che l'autore lo scambi per una richiesta di modifica.
+              <strong>WIP</strong> (<em>work in progress</em>): non guardatela
+              ancora.
+            </dd>
+            <dd class="frase">
+              «LGTM. Nit: il nome della variabile al plurale sarebbe più
+              chiaro.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Trunk-based development</dt>
+            <dd>
+              La pratica di tenere rami di vita brevissima (ore, non settimane)
+              e integrare quasi continuamente sul ramo principale, il
+              <em>trunk</em>. L'alternativa — rami lunghi per funzionalità
+              intere — sposta il dolore alla fine, quando la fusione diventa
+              archeologia.
+            </dd>
+            <dd class="frase">
+              «Siamo trunk-based: se il ramo vive più di due giorni, è troppo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Rebase e squash</dt>
+            <dd>
+              Due modi di riscrivere la storia prima di integrarla. Il
+              <em>rebase</em> riappoggia i tuoi commit sulla punta aggiornata
+              del ramo principale, come se avessi iniziato adesso; lo
+              <em>squash</em> li schiaccia in uno solo. Il risultato è una
+              storia lineare e leggibile, al prezzo di non essere più quella
+              davvero accaduta.
+            </dd>
+            <dd class="frase">
+              «Fai un rebase su main e squasha i commit di fix, poi merge.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Cherry-pick</dt>
+            <dd>
+              Prendere un singolo commit da un ramo e applicarlo altrove,
+              ignorando tutto il resto. È lo strumento tipico degli hotfix da
+              portare su un ramo di rilascio già staccato.
+            </dd>
+            <dd class="frase">
+              «Cherry-picka il fix sulla release/2.3, ma non tutto il resto.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Bisect</dt>
+            <dd>
+              Il comando che cerca il commit colpevole per bisezione: dato un
+              punto in cui funzionava e uno in cui non funziona,
+              <code>git bisect</code> dimezza l'intervallo a ogni prova. Ricerca
+              binaria sulla storia — un algoritmo che conosci, applicato dove
+              non te l'aspettavi.
+            </dd>
+            <dd class="frase">
+              «Ho bisectato: la regressione entra col commit di martedì.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Monorepo</dt>
+            <dd>
+              Tenere molti progetti in un unico repository. Si guadagna una
+              modifica atomica che attraversa più componenti e una versione sola
+              delle dipendenze; si perde in tempi di clone, di build e in
+              necessità di strumenti dedicati. Google, Meta e Uber lo fanno su
+              scala enorme; l'alternativa (<em>polyrepo</em>) è la norma
+              altrove.
+            </dd>
+            <dd class="frase">
+              «Nel monorepo la modifica al client e al server sta in una PR
+              sola.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>SemVer <span class="orig">semantic versioning</span></dt>
+            <dd>
+              La convenzione <code>MAJOR.MINOR.PATCH</code>: si alza la patch
+              per una correzione compatibile, la minor per una funzionalità
+              compatibile, la major quando si <em>rompe</em> qualcosa. È una
+              promessa che il numero comunica, non una legge: il rispetto è
+              volontario e disatteso più spesso di quanto piacerebbe.
+            </dd>
+            <dd class="frase">
+              «È un breaking change, deve andare in 3.0.0 non in 2.9.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Deprecation, EOL</dt>
+            <dd>
+              <em>Deprecare</em> è dichiarare che qualcosa è sconsigliato e
+              sparirà, lasciando il tempo di migrare — di solito con un avviso a
+              runtime e una data. <strong>EOL</strong> (<em>end of life</em>) è
+              il momento in cui smette di ricevere anche solo correzioni di
+              sicurezza, e continuare a usarlo diventa un problema di conformità
+              prima che tecnico.
+            </dd>
+            <dd class="frase">
+              «Quella versione va EOL a dicembre, la migrazione entra nel
+              trimestre.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>CI/CD, pipeline, artifact</dt>
+            <dd>
+              <strong>CI</strong> (<em>continuous integration</em>): a ogni
+              push, una macchina compila ed esegue i test, così l'integrazione
+              avviene in continuo invece che una volta al mese.
+              <strong>CD</strong> vale sia per
+              <em>continuous delivery</em> (ogni commit sano è
+              <em>rilasciabile</em> con un clic) sia per
+              <em>continuous deployment</em> (viene rilasciato automaticamente,
+              senza clic). La <em>pipeline</em> è la sequenza di passi che
+              esegue; l'<em>artifact</em> è ciò che produce ed è archiviato: un
+              binario, un pacchetto, un'immagine container.
+            </dd>
+            <dd class="frase">
+              «La pipeline è rossa allo step di lint, non è nemmeno arrivata ai
+              test.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Build verde / rosso</dt>
+            <dd>
+              Il colore dell'esito della pipeline. La regola culturale non
+              scritta: <em>il ramo principale non resta rosso</em>. Se si rompe,
+              riportarlo verde ha priorità su qualunque altra cosa, perché
+              finché è rosso nessun altro può sapere se ha rotto qualcosa.
+            </dd>
+            <dd class="frase">«Non mergiate niente, main è rosso.»</dd>
+          </div>
+
+          <div class="voce">
+            <dt>Ambienti: dev, staging, produzione</dt>
+            <dd>
+              Copie del sistema con scopi diversi. <em>Dev</em> è la tua
+              macchina; <em>staging</em> (o <em>preproduzione</em>) dovrebbe
+              somigliare alla produzione il più possibile ed è dove si prova
+              davvero; <em>produzione</em> è dove ci sono gli utenti veri e i
+              dati veri. Più staging assomiglia alla produzione, meno sorprese;
+              ma non le somiglierà mai del tutto, ed è per questo che esistono
+              canary e feature flag.
+            </dd>
+            <dd class="frase">
+              «In staging funziona» — l'erede diretto di «sulla mia macchina
+              funziona».
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Deploy, release, ship</dt>
+            <dd>
+              Tre cose che sembrano una. <em>Deploy</em>: il codice è installato
+              sui server. <em>Release</em>: la funzionalità è visibile agli
+              utenti. <em>Ship</em>: gergo informale per «l'abbiamo consegnata».
+              Separare deploy e release è il concetto che rende possibile tutto
+              il resto — vedi il box qui sotto.
+            </dd>
+            <dd class="frase">
+              «È già deployato ma non ancora rilasciato: è dietro flag.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Feature flag <span class="orig">o toggle, kill switch</span>
+            </dt>
+            <dd>
+              Un interruttore, letto a runtime, che accende o spegne una
+              funzionalità senza rilasciare codice nuovo. Permette di consegnare
+              codice incompiuto ma spento, di accendere per il 5% degli utenti,
+              e di spegnere in tre secondi quando qualcosa va storto (il
+              <em>kill switch</em>). Il prezzo è il debito: ogni flag è un ramo
+              in più nel codice, e i flag dimenticati diventano trappole.
+            </dd>
+            <dd class="frase">
+              «Accendiamo il flag solo per gli utenti interni per una
+              settimana.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Canary <span class="orig">canarino</span></dt>
+            <dd>
+              Mandare la versione nuova a una frazione minuscola del traffico e
+              guardare gli indicatori prima di proseguire. Il nome viene dai
+              canarini portati nelle miniere di carbone: morivano prima dei
+              minatori, dando l'allarme sul gas.
+            </dd>
+            <dd class="frase">
+              «Il canary all'1% mostra un aumento di errori 5xx, fermiamo il
+              rollout.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Blue-green, rolling</dt>
+            <dd>
+              Due strategie di sostituzione. <em>Blue-green</em>: due ambienti
+              gemelli, si aggiorna quello spento e si sposta il traffico in
+              blocco — il ritorno indietro è istantaneo, il costo è tenere due
+              ambienti. <em>Rolling</em>: si sostituiscono le istanze poche alla
+              volta — nessun costo doppio, ma per qualche minuto convivono due
+              versioni, e devono essere compatibili fra loro.
+            </dd>
+            <dd class="frase">
+              «Con il rolling update ricordati che vecchia e nuova versione
+              parlano allo stesso database.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Rollback e roll forward</dt>
+            <dd>
+              Tornare alla versione precedente, oppure andare avanti con una
+              correzione. Il rollback è più rapido ma non sempre possibile: se
+              la nuova versione ha già modificato lo schema del database,
+              indietro non si torna. Da qui la regola delle migrazioni
+              <em>retrocompatibili</em>.
+            </dd>
+            <dd class="frase">
+              «Non possiamo fare rollback, la migrazione ha già girato: roll
+              forward.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Hotfix e code freeze</dt>
+            <dd>
+              L'<em>hotfix</em> è la correzione urgente che scavalca il processo
+              normale per andare subito in produzione. Il <em>freeze</em> è il
+              periodo in cui si vieta ogni rilascio non urgente: prima del Black
+              Friday, prima delle ferie di agosto, prima di una fiera. Le
+              aziende che consegnano bene ne hanno sempre meno bisogno.
+            </dd>
+            <dd class="frase">
+              «Da venerdì siamo in freeze fino al 7 gennaio, solo hotfix.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Shift left</dt>
+            <dd>
+              Spostare i controlli (test, sicurezza, revisione
+              dell'architettura) il più presto possibile nella catena, cioè «a
+              sinistra» nel diagramma del flusso. La motivazione è puramente
+              economica: un difetto trovato mentre scrivi costa minuti, lo
+              stesso difetto trovato in produzione costa giorni e reputazione.
+            </dd>
+            <dd class="frase">
+              «Mettiamo la scansione delle dipendenze in CI: shift left sulla
+              sicurezza.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>IaC <span class="orig">infrastructure as code</span></dt>
+            <dd>
+              Descrivere i server, le reti e i permessi in file versionati
+              invece che cliccando in una console. Il guadagno vero non è
+              l'automazione: è che l'infrastruttura diventa
+              <em>riproducibile e revisionabile</em>, con una storia e delle
+              pull request come il resto del codice. Il <em>drift</em> è quando
+              la realtà si discosta da quei file perché qualcuno ha messo le
+              mani nella console.
+            </dd>
+            <dd class="frase">
+              «Non toccare da console, altrimenti il prossimo apply fa drift.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Separare <em>deploy</em> da <em>release</em> cambia tutto</span
+            >
+          </h4>
+          <p>
+            Finché installare il codice e mostrarlo agli utenti sono lo stesso
+            atto, ogni rilascio è una scommessa: o va tutto bene, o si torna
+            indietro sotto pressione. Scollegando le due cose — il codice arriva
+            spento, si accende dopo, per pochi, con un interruttore — il
+            rilascio smette di essere un evento tecnico e diventa una
+            <strong>decisione di prodotto</strong>, reversibile in pochi secondi
+            senza toccare i server. È la premessa di canary, A/B test e rollout
+            graduali; il costo è che il codice deve saper convivere con entrambi
+            i rami del flag, e che i flag vanno rimossi appena la decisione è
+            presa.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Chiamare «CI» una macchina che esegue i test</span
+            >
+          </h4>
+          <p>
+            <em>Continuous integration</em> non è un server: è la pratica di
+            integrare il proprio lavoro nel tronco comune almeno una volta al
+            giorno. Una squadra con rami che vivono tre settimane e un
+            bellissimo Jenkins che li compila non sta facendo integrazione
+            continua, sta facendo compilazione continua di lavori separati — e
+            scoprirà i conflitti alla fine, esattamente come prima. Lo strumento
+            è la parte facile; la parte difficile è la disciplina di integrare
+            spesso.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             4. AFFIDABILITÀ
+             ============================================================ -->
+        <h2>Quando si rompe: il vocabolario dell'affidabilità</h2>
+
+        <p>
+          Questa famiglia di termini nasce quasi tutta dentro Google, fra il
+          2003 e il 2016, sotto il nome di
+          <em>Site Reliability Engineering</em>: l'idea di trattare
+          l'affidabilità come un problema di ingegneria — con obiettivi numerici
+          e compromessi espliciti — invece che come una virtù morale. Prima si
+          diceva «il sistema deve essere sempre su»; dopo si dice «il sistema
+          deve essere su il 99,9% del tempo, e il restante 0,1% è un budget che
+          possiamo spendere per rilasciare più in fretta».
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Incident, outage, degraded</dt>
+            <dd>
+              <em>Incident</em> è qualunque evento che degrada il servizio e
+              richiede una risposta coordinata; <em>outage</em> è il caso
+              estremo, il servizio è giù; <em>degraded</em> è il caso frequente
+              e sottovalutato — funziona, ma lento o parziale. La maggior parte
+              dei danni reali sta nel degrado, non nel blackout.
+            </dd>
+            <dd class="frase">
+              «Non è un outage: siamo degradati, la ricerca risponde in 8
+              secondi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Severity: SEV1…SEV4, P0…P3</dt>
+            <dd>
+              La scala di gravità che decide chi viene svegliato e quanto in
+              fretta. Le convenzioni cambiano da azienda ad azienda, ma lo
+              schema è sempre lo stesso: SEV1 (o P0) è «tutto giù, si sveglia
+              chiunque serva, ora»; SEV3 è «fastidioso, se ne parla domani in
+              orario di ufficio». Il numero non descrive la difficoltà tecnica,
+              descrive l'impatto sugli utenti.
+            </dd>
+            <dd class="frase">
+              «Lo alzo a SEV2: sta colpendo i pagamenti, non solo la
+              reportistica.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>On-call, pager, rotation</dt>
+            <dd>
+              Essere <em>on-call</em> significa che per un turno (di solito una
+              settimana) sei tu a rispondere se il sistema chiama, notte
+              compresa. Il <em>pager</em> — il cercapersone, sopravvissuto solo
+              come parola — è la notifica che arriva; <em>essere paginati</em> è
+              riceverla. La <em>rotation</em> è il calendario dei turni. In
+              un'azienda seria l'on-call è pagato, limitato e con regole di
+              riposo.
+            </dd>
+            <dd class="frase">
+              «Sono on-call questa settimana, mi hanno paginato tre volte
+              stanotte.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Alert fatigue</dt>
+            <dd>
+              L'assuefazione che nasce quando arrivano troppi avvisi non
+              azionabili: il cervello impara a ignorarli, e il giorno in cui
+              l'avviso è vero passa inosservato. La regola sana è brutale:
+              <strong
+                >ogni allarme che sveglia qualcuno deve richiedere
+                un'azione</strong
+              >. Se non c'è niente da fare, non è un allarme, è un grafico.
+            </dd>
+            <dd class="frase">
+              «Questo alert è scattato 40 volte in un mese e non abbiamo mai
+              fatto nulla: togliamolo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>SLI, SLO, SLA</dt>
+            <dd>
+              Tre livelli della stessa idea. L'<strong>SLI</strong>
+              (<em>indicator</em>) è la misura grezza: la percentuale di
+              richieste servite sotto i 300 ms. L'<strong>SLO</strong>
+              (<em>objective</em>) è l'obiettivo interno su quella misura: il
+              99,5% al mese. L'<strong>SLA</strong> (<em>agreement</em>) è la
+              promessa <em>contrattuale</em> fatta al cliente, con una penale
+              associata — ed è per questo sempre più lasca dell'SLO: l'obiettivo
+              interno deve scattare prima che scatti la penale.
+            </dd>
+            <dd class="frase">
+              «L'SLA col cliente è 99,9%, ma il nostro SLO interno è 99,95: ci
+              serve margine.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Error budget <span class="orig">budget d'errore</span></dt>
+            <dd>
+              Il complemento dell'SLO: se l'obiettivo è 99,9%, hai diritto allo
+              0,1% di fallimenti. È il concetto più elegante di tutta la
+              famiglia, perché trasforma una tensione politica in un numero
+              condiviso: finché il budget è capiente si rilascia in fretta,
+              quando è esaurito si smette di rilasciare funzionalità e si lavora
+              sulla stabilità. Nessuno deve più discutere «di pancia» se andare
+              veloci o piano.
+            </dd>
+            <dd class="frase">
+              «Abbiamo bruciato l'80% dell'error budget in dieci giorni: freeze
+              sulle feature.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>MTTR, MTBF, MTTD</dt>
+            <dd>
+              I tempi medi rispettivamente di <em>riparazione</em>, di
+              <em>funzionamento fra due guasti</em> e di <em>rilevazione</em>.
+              La cultura moderna dell'affidabilità ha spostato l'attenzione dal
+              secondo al primo: non puoi evitare tutti i guasti, ma puoi
+              renderli brevi. Un sistema che si rompe spesso e si ripara in
+              trenta secondi è migliore di uno che si rompe di rado e resta giù
+              un giorno.
+            </dd>
+            <dd class="frase">
+              «Il nostro MTTR è di 40 minuti, quasi tutti spesi a capire chi
+              chiamare.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Postmortem blameless <span class="orig">senza colpevoli</span>
+            </dt>
+            <dd>
+              Il documento scritto dopo un incidente: cronologia, impatto,
+              cause, azioni correttive. <em>Blameless</em> non significa che
+              nessuno ha sbagliato: significa che si dà per assunto che ognuno
+              abbia agito in modo ragionevole date le informazioni che aveva, e
+              si indaga <em>perché quelle informazioni erano quelle</em>. È una
+              scelta ingegneristica prima che gentile: in una cultura punitiva
+              la gente nasconde i dettagli, e i dettagli sono l'unica cosa da
+              cui si impara.
+            </dd>
+            <dd class="frase">
+              «Nel postmortem non scriviamo “Luca ha lanciato il comando
+              sbagliato”, scriviamo “il comando distruttivo non chiedeva
+              conferma”.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Root cause, 5 whys</dt>
+            <dd>
+              La causa profonda, cercata risalendo la catena con la tecnica dei
+              «cinque perché» (nata in Toyota). La critica moderna: nei sistemi
+              complessi <em>la</em> causa singola quasi non esiste, ci sono più
+              condizioni che si sono allineate — parlare di
+              <em>contributing factors</em> è più onesto e più utile.
+            </dd>
+            <dd class="frase">
+              «La root cause non è il disco pieno, è che nessun allarme guardava
+              lo spazio.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Runbook, playbook</dt>
+            <dd>
+              Le istruzioni operative per gestire una situazione nota, scritte
+              perché alle tre di notte nessuno ragiona bene. Un buon runbook è
+              collegato direttamente all'allarme che lo richiede: l'alert dice
+              cosa è successo e linka la pagina che dice cosa fare.
+            </dd>
+            <dd class="frase">
+              «C'è il runbook per il riavvio dei consumer, seguilo passo passo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Incident commander, war room</dt>
+            <dd>
+              Durante un incidente grave, una persona coordina e
+              <em>non</em> mette le mani nel sistema: assegna, tiene la
+              cronologia, comunica all'esterno. È un ruolo copiato dai vigili
+              del fuoco americani, e serve a evitare il fallimento classico —
+              cinque persone che indagano la stessa ipotesi mentre nessuno
+              avvisa i clienti. La <em>war room</em> (oggi quasi sempre una
+              chiamata e un canale dedicato) è il luogo dove avviene.
+            </dd>
+            <dd class="frase">
+              «Faccio io da incident commander, apro il canale #inc-2026-07-25.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Toil <span class="orig">fatica ripetitiva</span></dt>
+            <dd>
+              Il lavoro manuale, ripetitivo, automatizzabile e che cresce
+              linearmente col servizio: riavviare a mano, spostare file,
+              compilare lo stesso modulo. Nella dottrina SRE è un termine
+              tecnico con un tetto: se supera il 50% del tempo, si smette e si
+              automatizza.
+            </dd>
+            <dd class="frase">
+              «Questo turno è stato tutto toil, non ho scritto una riga di
+              codice.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Observability: log, metriche, tracce</dt>
+            <dd>
+              I tre modi di guardare dentro un sistema in esecuzione. I
+              <em>log</em> sono eventi testuali (cosa è successo, in dettaglio,
+              costosi da conservare); le <em>metriche</em> sono numeri aggregati
+              nel tempo (economici, ma non ti dicono di <em>quale</em> richiesta
+              si tratta); le <em>tracce</em> seguono una singola richiesta
+              attraverso tutti i servizi che attraversa, spezzata in
+              <em>span</em>. La differenza fra <em>monitoring</em> e
+              <em>observability</em>: il primo risponde a domande che avevi già
+              previsto, il secondo dovrebbe permetterti di farne di nuove senza
+              rilasciare codice.
+            </dd>
+            <dd class="frase">
+              «Dalla traccia si vede che gli 800 ms sono tutti nella chiamata al
+              servizio di listino.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Cardinalità</dt>
+            <dd>
+              Il numero di combinazioni distinte di etichette di una metrica.
+              Sembra un dettaglio noioso finché qualcuno non aggiunge l'<code
+                >user_id</code
+              >
+              come etichetta e il sistema di monitoraggio passa da mille a dieci
+              milioni di serie temporali, con la relativa fattura. È il modo più
+              comune di far esplodere Prometheus o Datadog.
+            </dd>
+            <dd class="frase">
+              «Non mettere l'ID richiesta come label: ci ammazza la
+              cardinalità.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              p50, p95, p99 <span class="orig">percentili, tail latency</span>
+            </dt>
+            <dd>
+              Il tempo di risposta sotto cui sta il 50%, il 95%, il 99% delle
+              richieste. Si guardano i percentili alti e non la media perché la
+              media nasconde: con il 99% delle richieste a 50 ms e l'1% a 10
+              secondi, la media resta ottima e c'è un utente su cento che se ne
+              va. Il p99 è, letteralmente, il cliente più arrabbiato.
+            </dd>
+            <dd class="frase">
+              «Il p50 è a 40 ms ma il p99 è a 3 secondi: c'è una coda da qualche
+              parte.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Thundering herd, retry storm</dt>
+            <dd>
+              Due modi in cui un sistema si finisce da solo. Il
+              <em>thundering herd</em>: mille client si svegliano nello stesso
+              istante (una cache scaduta, un servizio tornato su) e colpiscono
+              insieme. La <em>retry storm</em>: un servizio rallenta, tutti
+              riprovano, i tentativi raddoppiano il carico, il servizio muore.
+              L'antidoto è sempre lo stesso — <em>backoff esponenziale</em> più
+              <em>jitter</em>, cioè aspettare sempre di più e con un pizzico di
+              casualità, così che le riprove non si allineino.
+            </dd>
+            <dd class="frase">
+              «Senza jitter i retry si sincronizzano e ci arriva un picco ogni
+              30 secondi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Circuit breaker <span class="orig">interruttore automatico</span>
+            </dt>
+            <dd>
+              Un componente che, dopo N fallimenti verso un servizio, smette di
+              provarci e fallisce subito per un po'. Sembra controintuitivo —
+              rinunciare apposta — ma protegge due cose: il chiamante, che non
+              tiene mille thread appesi in attesa, e il chiamato, che ha una
+              tregua per riprendersi. Metafora presa dall'impianto elettrico di
+              casa.
+            </dd>
+            <dd class="frase">
+              «Il breaker verso il servizio spedizioni è aperto: rispondiamo con
+              la stima di default.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Backpressure <span class="orig">contropressione</span></dt>
+            <dd>
+              Il segnale con cui un componente sovraccarico dice a chi lo
+              alimenta di rallentare, invece di accettare tutto e crollare. È il
+              motivo per cui una coda deve avere un limite: una coda illimitata
+              non evita il problema, lo trasforma in latenza infinita e poi in
+              memoria esaurita.
+            </dd>
+            <dd class="frase">
+              «Il consumer non regge: serve backpressure, non una coda più
+              grande.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Rate limit, throttling</dt>
+            <dd>
+              Il tetto al numero di richieste accettate per unità di tempo, per
+              client. È al tempo stesso una difesa (contro abusi e cicli
+              impazziti) e una scelta commerciale (i piani a pagamento hanno
+              limiti più alti). Il codice HTTP che lo annuncia è il
+              <code>429 Too Many Requests</code>.
+            </dd>
+            <dd class="frase">
+              «Prendiamo 429 dall'API esterna, dobbiamo rallentare l'import.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Chaos engineering</dt>
+            <dd>
+              Rompere di proposito pezzi del sistema in produzione, in
+              condizioni controllate, per verificare che le difese funzionino
+              davvero. Inaugurato da Netflix con <em>Chaos Monkey</em>, che
+              spegneva macchine a caso in orario di ufficio. Il ragionamento: se
+              il guasto accadrà comunque, meglio che accada di martedì alle 10
+              con tutti svegli, che di domenica alle 4.
+            </dd>
+            <dd class="frase">
+              «Il game day di giovedì stacca una zona di disponibilità, vediamo
+              se il failover regge.»
+            </dd>
+          </div>
+        </dl>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Cosa vuol dire davvero un livello di disponibilità: i «nove»
+              tradotti in tempo di indisponibilità consentito.
+            </caption>
+            <thead>
+              <tr>
+                <th>Disponibilità</th>
+                <th class="num">All'anno</th>
+                <th class="num">Al mese</th>
+                <th>Cosa comporta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>99% (due nove)</td>
+                <td class="num">3 g 15 h</td>
+                <td class="num">7 h 18 min</td>
+                <td>Sufficiente per un gestionale interno</td>
+              </tr>
+              <tr>
+                <td>99,9% (tre nove)</td>
+                <td class="num">8 h 46 min</td>
+                <td class="num">43 min</td>
+                <td>Lo standard di molti SLA commerciali</td>
+              </tr>
+              <tr>
+                <td>99,99% (quattro nove)</td>
+                <td class="num">52 min</td>
+                <td class="num">4 min 23 s</td>
+                <td>
+                  Serve ridondanza automatica: nessuno arriva a mano in 4 minuti
+                </td>
+              </tr>
+              <tr>
+                <td>99,999% (cinque nove)</td>
+                <td class="num">5 min 15 s</td>
+                <td class="num">26 s</td>
+                <td>Costo enorme; spesso è un desiderio, non un obiettivo</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Il <em>postmortem blameless</em> entra nel gergo informatico
+            dall'aviazione e dalla medicina, dove si era capito prima che punire
+            l'errore umano fa scomparire le segnalazioni, non gli errori.
+            L'articolo che lo ha reso popolare nel software è di John Allspaw
+            per Etsy, nel 2012, e ruota attorno a una frase che vale la pena
+            ricordare:
+            <em
+              >l'errore umano non è mai la causa, è il sintomo di un problema
+              più a monte nel sistema</em
+            >. Se una persona ha potuto cancellare la produzione con un comando,
+            la domanda interessante non è perché l'abbia digitato, ma perché il
+            sistema glielo permettesse così facilmente.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Confondere SLA e SLO, e promettere il 100%</span
+            >
+          </h4>
+          <p>
+            L'SLA è un contratto con una penale: si scrive basso e si rispetta.
+            L'SLO è un obiettivo interno: si scrive più alto, e sforarlo fa
+            scattare azioni tecniche, non avvocati. Chi li confonde finisce per
+            promettere al cliente il numero interno. Peggio ancora è promettere
+            il 100%: oltre a essere impossibile — dipendi da fornitori che a
+            loro volta non lo garantiscono — toglie ogni margine per rilasciare,
+            perché senza error budget qualunque cambiamento è un rischio non
+            giustificabile.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             5. ARCHITETTURA
+             ============================================================ -->
+        <h2>Il vocabolario dell'architettura distribuita</h2>
+
+        <p>
+          Qui il gergo descrive la conseguenza di una singola decisione: aver
+          spezzato un programma in pezzi che comunicano attraverso una rete.
+          Ogni termine di questa famiglia è, in fondo, un modo di convivere con
+          il fatto che la rete <em>non</em> è affidabile e che le chiamate
+          possono fallire a metà.
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Monolite, microservizi, monolite distribuito</dt>
+            <dd>
+              Il <em>monolite</em> è un unico programma che si rilascia tutto
+              insieme: semplice da capire, difficile da far crescere in molte
+              persone. I <em>microservizi</em> sono servizi piccoli e
+              rilasciabili in modo indipendente. Il
+              <strong>monolite distribuito</strong> è il disastro intermedio:
+              pezzi separati sulla rete che però vanno rilasciati insieme perché
+              sono accoppiati — hai pagato tutti i costi della distribuzione
+              senza incassarne i benefici. Il <em>monolite modulare</em> è la
+              reazione recente: confini interni severi, ma un solo processo.
+            </dd>
+            <dd class="frase">
+              «Se per rilasciare A devo rilasciare anche B e C, non sono
+              microservizi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Idempotenza</dt>
+            <dd>
+              La proprietà per cui eseguire due volte la stessa operazione ha lo
+              stesso effetto di eseguirla una volta. Su una rete inaffidabile è
+              la proprietà più preziosa che esista: se non sai se la richiesta è
+              arrivata, con un'operazione idempotente puoi semplicemente
+              riprovare. È il motivo per cui le API di pagamento ti chiedono di
+              generare una <em>idempotency key</em>.
+            </dd>
+            <dd class="frase">
+              «Rendi idempotente la creazione ordine, altrimenti il retry
+              addebita due volte.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>At-least-once, at-most-once, exactly-once</dt>
+            <dd>
+              Le tre garanzie di consegna di un messaggio.
+              <em>At-least-once</em>
+              (almeno una volta) è la scelta quasi universale: mai perdere, ma
+              possibili duplicati — e i duplicati li assorbe l'idempotenza.
+              <em>Exactly-once</em> è quello che tutti vorrebbero e che, nel
+              senso stretto di «un solo tentativo di consegna», è
+              dimostrabilmente impossibile in un sistema distribuito; quello che
+              i broker offrono è un'elaborazione <em>effettivamente</em> una
+              volta, ottenuta con transazioni e deduplicazione.
+            </dd>
+            <dd class="frase">
+              «Il broker è at-least-once, quindi il consumer deve tollerare i
+              doppioni.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Eventual consistency <span class="orig">coerenza finale</span>
+            </dt>
+            <dd>
+              La promessa che, se smetti di scrivere, prima o poi tutte le
+              repliche concorderanno — senza dire quando. È il compromesso che
+              si accetta per avere disponibilità e latenza bassa, e la fonte di
+              metà dei bug «impossibili»: l'utente salva, ricarica, e vede il
+              valore vecchio perché ha letto da una replica indietro di 200 ms.
+            </dd>
+            <dd class="frase">
+              «È eventual consistency: dopo il salvataggio leggi dal primario,
+              non dalla replica.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Blast radius <span class="orig">raggio dell'esplosione</span>
+            </dt>
+            <dd>
+              Quante cose smettono di funzionare quando questa si rompe. È il
+              criterio con cui si decidono i confini: separare due componenti ha
+              senso soprattutto se riduce il raggio d'esplosione di un guasto.
+              Metafora presa dal linguaggio militare, come diverse altre di
+              questa famiglia.
+            </dd>
+            <dd class="frase">
+              «Mettendo il servizio di export su un cluster suo, il blast radius
+              di un suo crash resta contenuto.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>SPOF <span class="orig">single point of failure</span></dt>
+            <dd>
+              Il componente unico la cui morte porta giù tutto: un database
+              senza replica, un bilanciatore solo, ma anche una persona sola che
+              sa la procedura. Il censimento degli SPOF è l'esercizio più
+              economico di tutta l'affidabilità.
+            </dd>
+            <dd class="frase">
+              «Il Redis condiviso è uno SPOF: se cade, cadono sei servizi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Sidecar, service mesh</dt>
+            <dd>
+              Un <em>sidecar</em> è un processo che gira accanto al servizio
+              nello stesso ambiente e gli fa da procuratore per tutto il
+              traffico: cifratura, riprove, metriche, limiti. Molti sidecar
+              coordinati da un piano di controllo formano una
+              <em>service mesh</em>. L'idea è togliere dai singoli servizi —
+              scritti magari in cinque linguaggi diversi — la logica di rete
+              comune. Il nome viene dal sidecar della motocicletta.
+            </dd>
+            <dd class="frase">
+              «Il mTLS fra servizi ce lo dà la mesh, non lo implementiamo noi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>API gateway, BFF</dt>
+            <dd>
+              Il <em>gateway</em> è la porta unica verso l'esterno:
+              autenticazione, limiti, instradamento, versioni. Il
+              <strong>BFF</strong> (<em>backend for frontend</em>) è un livello
+              sottile dedicato a un singolo tipo di client — uno per l'app
+              mobile, uno per il web — che aggrega le chiamate e restituisce
+              esattamente ciò che serve a quella interfaccia, invece di
+              costringere tutti a un compromesso.
+            </dd>
+            <dd class="frase">
+              «L'app fa una chiamata sola al BFF, che dietro ne fa quattro.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Pub/sub, topic, consumer group</dt>
+            <dd>
+              Il modello in cui chi produce un messaggio non sa chi lo leggerà:
+              pubblica su un <em>topic</em>, e chiunque sia interessato si
+              sottoscrive. Il <em>consumer group</em> è un insieme di lettori
+              che si spartiscono le partizioni di un topic, così da elaborare in
+              parallelo senza doppioni. Il guadagno è il disaccoppiamento; il
+              prezzo è che il flusso non è più leggibile in un punto solo.
+            </dd>
+            <dd class="frase">
+              «Pubblica l'evento ordine-creato: chi vuole reagire si iscrive al
+              topic.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Fan-out, fan-in, problema N+1</dt>
+            <dd>
+              <em>Fan-out</em>: una richiesta in ingresso ne genera molte in
+              uscita; <em>fan-in</em>: molte confluiscono in una. Il
+              <strong>problema N+1</strong> è il fan-out patologico più diffuso:
+              si recupera una lista di N elementi e poi si fa una query per
+              ciascuno — 1 + N chiamate dove ne bastava una. Nasce quasi sempre
+              da un ORM che nasconde il costo di un accesso.
+            </dd>
+            <dd class="frase">
+              «È un N+1: 200 query per una pagina, carica tutto in una join.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Strangler fig <span class="orig">fico strangolatore</span></dt>
+            <dd>
+              La strategia per sostituire un sistema vecchio senza il grande
+              riscrittura-e-preghiera: si mette un livello davanti che instrada,
+              si riscrive un pezzo alla volta dirottandolo al sistema nuovo, e
+              il vecchio si svuota finché non si può spegnere. Il nome è di
+              Martin Fowler, ispirato alle piante australiane che crescono
+              attorno a un albero fino a sostituirlo del tutto.
+            </dd>
+            <dd class="frase">
+              «Andiamo di strangler: prima spostiamo solo le letture del
+              catalogo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Anti-corruption layer</dt>
+            <dd>
+              Uno strato di traduzione fra il tuo modello e quello, mal fatto o
+              semplicemente diverso, di un sistema esterno. Serve a impedire che
+              i concetti altrui — i codici numerici del gestionale, i suoi campi
+              obbligatori assurdi — si infiltrino nel tuo dominio e lo
+              «corrompano».
+            </dd>
+            <dd class="frase">
+              «Il codice cliente del gestionale non entra nel dominio: lo
+              traduce l'anti-corruption layer.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Stateless, sticky session</dt>
+            <dd>
+              Un servizio <em>stateless</em> non conserva nulla fra una
+              richiesta e l'altra: qualunque istanza può servire qualunque
+              richiesta, e scalare significa aggiungere copie. La
+              <em>sticky session</em> è la rinuncia a questa proprietà — il
+              bilanciatore rimanda l'utente sempre sulla stessa macchina —
+              comoda e velenosa: quella macchina non si può più spegnere
+              serenamente.
+            </dd>
+            <dd class="frase">
+              «Se togliamo le sticky session lo stato deve andare su Redis.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Cache invalidation, TTL, stale</dt>
+            <dd>
+              Il <strong>TTL</strong> (<em>time to live</em>) è la scadenza di
+              una voce in cache; <em>stale</em> è un dato scaduto ma ancora
+              servito (a volte apposta: <em>stale-while-revalidate</em> serve il
+              vecchio mentre aggiorna, per non far aspettare nessuno). L'<em
+                >invalidation</em
+              >
+              è il problema di buttare via il dato al momento giusto —
+              proverbialmente una delle due cose difficili dell'informatica.
+            </dd>
+            <dd class="frase">
+              «Serviamo stale per 30 secondi mentre rigeneriamo dietro le
+              quinte.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Multi-tenant <span class="orig">multi-inquilino</span></dt>
+            <dd>
+              Una sola istanza del software che serve clienti diversi tenendone
+              separati i dati. È il modello economico del SaaS — un solo sistema
+              da aggiornare — e la sua condanna: un errore nel filtro per
+              inquilino è una fuga di dati fra clienti diversi, cioè lo scenario
+              peggiore possibile.
+            </dd>
+            <dd class="frase">
+              «Ogni query deve avere il tenant_id, senza eccezioni.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Bounded context, ubiquitous language</dt>
+            <dd>
+              Dal <em>Domain-Driven Design</em> di Eric Evans. Un
+              <em>bounded context</em> è la porzione di sistema dentro cui una
+              parola ha un significato solo: «ordine» per il magazzino e
+              «ordine» per la contabilità sono due cose diverse, e fingere che
+              siano la stessa produce mostri. L'<em>ubiquitous language</em> è
+              il patto di usare nel codice esattamente le parole che usa chi
+              lavora in quel dominio — se in azienda si dice «pratica», la
+              classe si chiama <code>Pratica</code> e non
+              <code>RequestEntity</code>.
+            </dd>
+            <dd class="frase">
+              «Nel contesto spedizioni “cliente” è il destinatario, non chi
+              paga.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >I microservizi risolvono un problema organizzativo, non
+              tecnico</span
+            >
+          </h4>
+          <p>
+            Spezzare un sistema in servizi non lo rende più veloce (aggiunge
+            latenza di rete), né più semplice (aggiunge fallimenti parziali,
+            versioni, osservabilità distribuita). Serve a permettere a squadre
+            diverse di rilasciare senza coordinarsi: è una risposta alla
+            <em>legge di Conway</em>. Se sei in otto persone, il costo è tutto e
+            il beneficio è zero. La domanda giusta non è «quanto deve essere
+            grande un microservizio», è «quante squadre devono poter rilasciare
+            in modo indipendente».
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Diverse parole di questa famiglia le hai già incontrate altrove in
+            questa collana con il loro nome tecnico: la
+            <a href="../1-fondamenti/04-ricerca-vettoriale-approssimata.html"
+              >ricerca vettoriale approssimata</a
+            >
+            vive dentro i servizi di raccomandazione di cui qui si discute il
+            confine, e la
+            <a href="../2-linguaggi/03-la-funzione-colorata.html"
+              >funzione colorata</a
+            >
+            è esattamente il motivo per cui «rendere asincrono quel client» non
+            è mai la modifica di dieci minuti che sembra in riunione.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             6. DATI E SICUREZZA
+             ============================================================ -->
+        <h2>
+          Dati, sicurezza e conformità: le parole che hanno conseguenze legali
+        </h2>
+
+        <p>
+          Questa è l'unica famiglia in cui usare male una parola può costare
+          denaro vero. «Abbiamo avuto un <em>breach</em>» e «abbiamo avuto un
+          <em>incidente di sicurezza</em>» non sono sinonimi: la prima frase, in
+          Europa, fa partire un orologio di 72 ore verso il Garante.
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>PII, dati personali</dt>
+            <dd>
+              <em>Personally Identifiable Information</em>: tutto ciò che
+              identifica una persona, direttamente o in combinazione con altro —
+              nome, email, IP, ID di dispositivo. La categoria è più larga
+              dell'intuizione: un identificativo pseudonimo resta un dato
+              personale se qualcuno può ricollegarlo.
+            </dd>
+            <dd class="frase">
+              «Quel log contiene PII, non può finire nel data lake.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Anonimizzazione contro pseudonimizzazione</dt>
+            <dd>
+              <em>Anonimizzare</em> significa rendere impossibile risalire alla
+              persona: il dato esce dal GDPR. <em>Pseudonimizzare</em> significa
+              sostituire l'identificativo con un codice, tenendo da parte la
+              chiave: il dato resta personale e resta regolato. Quasi tutto
+              quello che le aziende chiamano anonimizzazione è, tecnicamente,
+              pseudonimizzazione.
+            </dd>
+            <dd class="frase">
+              «Hashare l'email non è anonimizzare: con un dizionario si torna
+              indietro.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>GDPR, retention, diritto all'oblio</dt>
+            <dd>
+              Il regolamento europeo del 2016, applicabile dal 2018. Le tre cose
+              che toccano il codice quasi ogni giorno: la
+              <em>minimizzazione</em> (raccogli solo ciò che ti serve), la
+              <em>retention</em> (i dati hanno una scadenza, e va implementata:
+              la cancellazione automatica è codice, non una policy su un
+              documento), e la <em>cancellazione su richiesta</em> — che deve
+              propagarsi a backup, repliche, log e sistemi di analisi, ed è lì
+              che diventa un problema architetturale serio.
+            </dd>
+            <dd class="frase">
+              «La retention dei log applicativi è 30 giorni, oltre si cancella
+              da solo.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Data lake, warehouse, lakehouse</dt>
+            <dd>
+              Il <em>warehouse</em> conserva dati puliti, strutturati e pensati
+              per essere interrogati: si decide lo schema quando si scrive. Il
+              <em>lake</em> conserva dati grezzi in qualunque formato: lo schema
+              si decide quando si legge, il che è flessibile finché il lago non
+              diventa una palude in cui nessuno sa più cosa c'è. Il
+              <em>lakehouse</em> è il tentativo recente di avere entrambi.
+            </dd>
+            <dd class="frase">
+              «I dati grezzi stanno nel lake, la tabella che usa il business sta
+              nel warehouse.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>ETL contro ELT</dt>
+            <dd>
+              <em>Extract, Transform, Load</em>: si trasforma prima di caricare
+              — il modello storico, quando lo spazio e il calcolo nel warehouse
+              erano costosi. <em>Extract, Load, Transform</em>: si carica tutto
+              grezzo e si trasforma dentro il magazzino con SQL — il modello
+              diventato dominante da quando il calcolo è a consumo e il grezzo
+              si può ri-trasformare quando cambia idea.
+            </dd>
+            <dd class="frase">
+              «Siamo passati a ELT: carichiamo grezzo e trasformiamo con dbt.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Backfill</dt>
+            <dd>
+              Ricalcolare o ripopolare all'indietro: hai aggiunto un campo, e
+              ora devi riempirlo per i dieci milioni di righe già esistenti. È
+              l'operazione che nessuno pianifica e che va sempre fatta a lotti,
+              con la possibilità di fermarla, perché una singola
+              <code>UPDATE</code> su tutta la tabella blocca il sistema.
+            </dd>
+            <dd class="frase">
+              «Il backfill gira a lotti da 5000 righe, lo fermiamo se sale la
+              latenza.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Lineage, source of truth</dt>
+            <dd>
+              Il <em>lineage</em> è la genealogia di un dato: da quale sorgente
+              viene, quali trasformazioni ha attraversato, quali cruscotti ne
+              dipendono. Serve a rispondere a «se cambio questa colonna, cosa si
+              rompe?». La <em>source of truth</em> è il sistema che, quando due
+              numeri non coincidono, ha ragione per definizione.
+            </dd>
+            <dd class="frase">
+              «Per il fatturato la source of truth è il gestionale, non il
+              nostro cruscotto.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>AuthN contro AuthZ</dt>
+            <dd>
+              <em>Authentication</em>: chi sei (e come lo dimostri).
+              <em>Authorization</em>: cosa ti è permesso fare. Sono due problemi
+              diversi risolti da componenti diversi, e confonderli è l'origine
+              di una classe intera di vulnerabilità: sistemi che verificano
+              benissimo l'identità e poi non controllano se quell'utente può
+              vedere <em>quel</em> documento.
+            </dd>
+            <dd class="frase">
+              «L'autenticazione c'è, manca l'autorizzazione sull'ID risorsa.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>SSO, MFA, OAuth, OIDC, SAML, JWT</dt>
+            <dd>
+              Il grappolo che incontrerai il primo giorno.
+              <strong>SSO</strong> (<em>single sign-on</em>): un accesso solo
+              per tutti gli strumenti aziendali. <strong>MFA/2FA</strong>: un
+              secondo fattore oltre alla password. <strong>OAuth 2.0</strong>:
+              il protocollo per <em>delegare un permesso</em> a un'applicazione
+              senza darle la password — è autorizzazione, non autenticazione.
+              <strong>OIDC</strong> è il sottile strato di autenticazione
+              costruito sopra OAuth, ed è quello che risponde «chi è l'utente».
+              <strong>SAML</strong> è il predecessore basato su XML, ancora
+              onnipresente in azienda. Il <strong>JWT</strong> è un formato di
+              token firmato, leggibile da chiunque: firmato non vuol dire
+              cifrato — non ci si mettono dentro segreti.
+            </dd>
+            <dd class="frase">
+              «Entri con l'SSO aziendale, il token è un JWT che scade in
+              un'ora.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Least privilege, zero trust, defense in depth</dt>
+            <dd>
+              Tre principi. <em>Minimo privilegio</em>: ogni componente ha
+              esattamente i permessi che gli servono e nulla più.
+              <em>Zero trust</em>: la posizione nella rete non conferisce
+              fiducia — essere «dentro la VPN» non basta, ogni chiamata si
+              autentica lo stesso. <em>Difesa in profondità</em>: più barriere
+              indipendenti, perché ognuna prima o poi cade.
+            </dd>
+            <dd class="frase">
+              «Quel servizio ha i permessi di amministratore sul bucket:
+              violiamo il least privilege.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Secret, rotation, vault</dt>
+            <dd>
+              Un <em>secret</em> è qualunque credenziale (password di database,
+              chiave API, certificato). La regola: mai nel codice, mai nel
+              repository, mai nei log. Il <em>vault</em> è il deposito cifrato
+              che li custodisce e li distribuisce; la <em>rotation</em> è la
+              sostituzione periodica, che serve a rendere breve la vita utile di
+              un segreto trafugato.
+            </dd>
+            <dd class="frase">
+              «La chiave è finita in un commit: va ruotata, non basta cancellare
+              il commit.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>CVE, CVSS, zero-day</dt>
+            <dd>
+              <strong>CVE</strong>: l'identificativo pubblico e universale di
+              una vulnerabilità nota (<code>CVE-2021-44228</code> è Log4Shell).
+              <strong>CVSS</strong>: il punteggio da 0 a 10 che ne stima la
+              gravità — utile per ordinare, pessimo se preso come verità
+              assoluta, perché non conosce il tuo contesto. <em>Zero-day</em>:
+              una vulnerabilità sfruttata prima che esista una correzione, cioè
+              con «zero giorni» di preavviso per chi difende.
+            </dd>
+            <dd class="frase">
+              «È una CVE critica ma quel componente non è esposto: non è la
+              nostra priorità di oggi.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Supply chain, SBOM</dt>
+            <dd>
+              La <em>catena di fornitura</em> del software: tutte le dipendenze
+              di cui ti fidi implicitamente, e le loro dipendenze. L'attacco
+              moderno non bussa alla tua porta, entra da una libreria di terze
+              parti (typosquatting, pacchetti compromessi,
+              <em>dependency confusion</em>). L'<strong>SBOM</strong> (<em
+                >software bill of materials</em
+              >) è la distinta base: l'elenco verificabile di tutto ciò che c'è
+              dentro il tuo artefatto — sempre più spesso richiesto per
+              contratto.
+            </dd>
+            <dd class="frase">
+              «Prima di aggiungere quella dipendenza: chi la mantiene, e da
+              quanto?»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Threat model, attack surface</dt>
+            <dd>
+              <em>Modellare le minacce</em> è chiedersi in modo strutturato:
+              cosa stiamo proteggendo, da chi, e cosa succede se fallisce. Va
+              fatto prima di scrivere, e produce decisioni concrete, non un
+              documento. La <em>superficie d'attacco</em> è l'insieme dei punti
+              da cui si può entrare: ogni endpoint pubblico, ogni parametro,
+              ogni dipendenza la allarga.
+            </dd>
+            <dd class="frase">
+              «Aprendo quell'endpoint senza autenticazione allarghiamo la
+              superficie d'attacco per niente.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Pentest, red team, bug bounty</dt>
+            <dd>
+              Il <em>penetration test</em> è un'attività autorizzata e limitata
+              nel tempo che cerca vulnerabilità in un perimetro definito. Il
+              <em>red team</em> è più ampio e più realistico: simula un
+              avversario vero, spesso senza che chi difende (il
+              <em>blue team</em>) lo sappia. Il <em>bug bounty</em> è il
+              programma che paga chi segnala vulnerabilità dall'esterno, dentro
+              regole pubbliche.
+            </dd>
+            <dd class="frase">
+              «Il pentest annuale ha trovato una IDOR sulle fatture.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Incidente di sicurezza contro data breach</dt>
+            <dd>
+              Un <em>incidente</em> è qualunque evento che compromette la
+              sicurezza; un <em>breach</em>, nel senso del GDPR, è una
+              violazione che coinvolge dati personali. La distinzione è
+              giuridica e ha una scadenza: notifica all'autorità entro 72 ore
+              dal momento in cui ne sei venuto a conoscenza. Per questo la
+              parola non si usa a vanvera.
+            </dd>
+            <dd class="frase">
+              «Chiamiamolo incidente finché non sappiamo se ha toccato dati
+              personali.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>SOC 2, ISO 27001, PCI DSS</dt>
+            <dd>
+              Le certificazioni che i clienti aziendali chiedono prima di
+              firmare. Non rendono un sistema sicuro: verificano che esistano
+              processi documentati e che vengano seguiti. Per te, in pratica,
+              significano audit trail, revisione degli accessi, e il fatto che
+              ogni modifica in produzione debba essere tracciabile a una persona
+              e a un'approvazione.
+            </dd>
+            <dd class="frase">
+              «Per SOC 2 serve che ogni deploy sia collegato a una PR
+              approvata.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Dove questo vocabolario ti tocca da subito</span
+            >
+          </h4>
+          <p>
+            Da stagista non scriverai la policy di retention, ma le userai tutte
+            entro il primo mese: chiederai un accesso e ti verrà dato il minimo
+            indispensabile (least privilege); ti verrà negato di scaricare un
+            estratto del database in locale (PII); un controllo automatico
+            bloccherà la tua PR perché una dipendenza ha una CVE; e ti verrà
+            detto di non stampare mai il corpo di una richiesta nei log. Nessuna
+            di queste è burocrazia arbitraria: ognuna è la cicatrice di un
+            incidente che qualcuno ha già vissuto.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             7. NOMI PROPRI
+             ============================================================ -->
+        <h2>I nomi propri diventati nomi comuni</h2>
+
+        <p>
+          C'è un gergo che non è gergo: sono marchi. Quando qualcuno dice «te lo
+          metto su Jira», «guarda il Grafana» o «ti ho slackato», non sta
+          nominando un concetto ma un prodotto — e quel prodotto ha preso il
+          posto del concetto, come è successo a <em>scotch</em> e
+          <em>cellophane</em>. Il problema per chi arriva è che nessuno spiega
+          mai questi nomi, perché «si sanno».
+        </p>
+
+        <p>
+          Qui sotto ci sono i più frequenti, raggruppati per funzione. Non è un
+          consiglio su cosa usare: è una mappa per non perdersi nelle prime
+          riunioni. Nota una cosa mentre leggi: quasi ogni categoria ha un nome
+          dominante e tre alternative che fanno la stessa cosa — se conosci la
+          <em>categoria</em>, il prodotto specifico lo impari in un pomeriggio.
+        </p>
+
+        <h3>Parlarsi</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Slack</dt>
+            <dd>
+              La chat aziendale organizzata in <em>canali</em> pubblici per
+              argomento (invece che in messaggi privati), che è tutta la sua
+              idea: la conversazione resta visibile e cercabile per chi arriva
+              dopo. I <em>thread</em> tengono le risposte annidate senza
+              intasare il canale; il <em>huddle</em> è una chiamata vocale
+              rapida dentro il canale; le <em>reaction</em> con emoji sono un
+              linguaggio a sé (👀 «lo sto guardando», ✅ «fatto»). Curiosità:
+              nasce dagli strumenti interni di una software house di videogiochi
+              fallita, ed è l'acronimo scherzoso di
+              <em>Searchable Log of All Conversation and Knowledge</em>.
+            </dd>
+            <dd class="frase">
+              «Apri un thread nel canale #backend invece di scrivermi in
+              privato, così lo vedono tutti.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Microsoft Teams, Zoom, Google Meet, Discord</dt>
+            <dd>
+              Le alternative. <em>Teams</em> è il concorrente diretto di Slack e
+              vince quasi ovunque ci sia già Microsoft 365; <em>Zoom</em> e
+              <em>Meet</em> sono soprattutto videochiamate;
+              <em>Discord</em> nasce per i videogiocatori ed è diventato la casa
+              di molte comunità tecniche e progetti open source.
+            </dd>
+            <dd class="frase">«Ti mando l'invito Meet per le 15.»</dd>
+          </div>
+        </dl>
+
+        <h3>Organizzare il lavoro e scriverlo da qualche parte</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Jira</dt>
+            <dd>
+              Il gestore di ticket più diffuso nelle aziende medio-grandi, di
+              Atlassian. Modella tutto il vocabolario della prima sezione:
+              issue, epic, sprint, board, workflow con stati personalizzabili.
+              Ha un linguaggio di interrogazione proprio, <strong>JQL</strong>,
+              che vale la pena imparare il primo giorno perché ti risparmia ore
+              di clic. È anche il bersaglio di infinite lamentele — è
+              potentissimo e configurabile fino all'illeggibilità.
+            </dd>
+            <dd class="frase">
+              «Aggiorna la Jira, mettila in review e assegnala a me.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Linear, Trello, Asana, GitHub Issues</dt>
+            <dd>
+              Le alternative, per gusto e dimensione. <em>Linear</em> è il
+              rivale moderno e veloce amato dalle startup; <em>Trello</em> è la
+              lavagna kanban minimale; <em>Asana</em> guarda più alla gestione
+              progetti generale; <em>GitHub Issues</em> è la scelta naturale
+              quando il lavoro sta già tutto su GitHub.
+            </dd>
+            <dd class="frase">
+              «Per questo progetto piccolo bastano le issue di GitHub.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Confluence, Notion</dt>
+            <dd>
+              I due posti dove finisce la conoscenza scritta.
+              <em>Confluence</em> (sempre Atlassian, integrato con Jira) è la
+              wiki aziendale classica: specifiche, verbali, runbook, pagine che
+              nessuno rilegge da tre anni. <em>Notion</em> è la versione moderna
+              e più flessibile, a metà fra documento e database, popolarissima
+              nelle aziende giovani.
+            </dd>
+            <dd class="frase">
+              «C'è una pagina Confluence sull'ambiente di staging, ma è
+              vecchia.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Miro, FigJam</dt>
+            <dd>
+              Lavagne infinite condivise: diagrammi, post-it virtuali,
+              architetture abbozzate, e soprattutto le retrospettive a distanza.
+            </dd>
+            <dd class="frase">
+              «Metti l'idea su un post-it nel Miro della retro.»
+            </dd>
+          </div>
+        </dl>
+
+        <h3>Disegnare l'interfaccia</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Figma</dt>
+            <dd>
+              Lo strumento di design d'interfaccia, collaborativo e nel browser
+              (fu proprio questo a ucciderne i concorrenti da scrivania). Per
+              chi sviluppa conta soprattutto la modalità di ispezione: dai un
+              componente e ti dà misure, colori, spaziature e a volte il codice.
+              Attorno ruotano <em>design system</em> (la libreria condivisa di
+              componenti e regole) e <em>handoff</em> (il passaggio dal design
+              allo sviluppo).
+            </dd>
+            <dd class="frase">
+              «Le spaziature stanno nel Figma, non inventarle: prendi i token
+              del design system.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Storybook</dt>
+            <dd>
+              Il catalogo vivo dei componenti dell'interfaccia, ognuno isolato e
+              provabile in tutti i suoi stati. È il ponte fra il Figma e il
+              codice vero: quello che il design promette, qui si vede
+              funzionare.
+            </dd>
+            <dd class="frase">«Aggiungi la storia per lo stato di errore.»</dd>
+          </div>
+        </dl>
+
+        <h3>Codice, revisione, automazione</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>GitHub, GitLab, Bitbucket</dt>
+            <dd>
+              Le tre piattaforme che ospitano i repository Git e ci costruiscono
+              sopra pull request, CI, registri di pacchetti e permessi. GitHub
+              domina l'open source; GitLab è forte dove si vuole tutto integrato
+              o installato in casa; Bitbucket compare spesso dove c'è già Jira.
+              Attenzione al lessico: <em>Git</em> è il sistema di versionamento,
+              <em>GitHub</em> è un'azienda che lo ospita — non sono la stessa
+              cosa.
+            </dd>
+            <dd class="frase">
+              «Il repo è su GitLab self-hosted, non sul cloud.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>GitHub Actions, Jenkins, GitLab CI</dt>
+            <dd>
+              I motori che eseguono le pipeline. <em>Actions</em> è oggi il
+              default per chi sta su GitHub, configurato in YAML dentro il
+              repository; <em>Jenkins</em> è il veterano installato in casa, che
+              trovi in ogni azienda con più di dieci anni di storia; ogni cloud
+              ha poi il suo (CircleCI, Azure DevOps, Buildkite…).
+            </dd>
+            <dd class="frase">
+              «Il workflow di Actions gira su push e su ogni PR verso main.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>SonarQube, Dependabot, Renovate</dt>
+            <dd>
+              I guardiani automatici. <em>Sonar</em> analizza il codice e
+              calcola metriche di qualità, con un <em>quality gate</em> che può
+              bloccare la pipeline. <em>Dependabot</em> (GitHub) e
+              <em>Renovate</em> aprono da soli pull request per aggiornare le
+              dipendenze, comprese quelle con vulnerabilità note — e sono il
+              motivo per cui il lunedì mattina trovi otto PR che non hai scritto
+              tu.
+            </dd>
+            <dd class="frase">
+              «Sonar è rosso per duplicazione, guarda prima di mergiare.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>npm, PyPI, Maven Central, Artifactory</dt>
+            <dd>
+              I registri da cui arrivano le dipendenze — rispettivamente
+              JavaScript, Python, Java — e, nel caso di
+              <em>Artifactory</em>/<em>Nexus</em>, il registro privato aziendale
+              che fa da specchio e da filtro: si scarica solo da lì, così
+              l'azienda controlla cosa entra.
+            </dd>
+            <dd class="frase">
+              «Punta il registro interno, non npmjs diretto: c'è la policy.»
+            </dd>
+          </div>
+        </dl>
+
+        <h3>Far girare le cose</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Docker</dt>
+            <dd>
+              Il modo standard di impacchettare un'applicazione con tutto ciò
+              che le serve per girare, così che si comporti uguale sul tuo
+              portatile e sul server. Il vocabolario: il <em>Dockerfile</em> è
+              la ricetta, l'<em>immagine</em> è il pacchetto costruito, il
+              <em>container</em> è l'istanza in esecuzione, il
+              <em>registry</em> è dove le immagini vivono.
+            </dd>
+            <dd class="frase">
+              «Buildi l'immagine e la pushi sul registry, poi il deploy la
+              tira.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Kubernetes <span class="orig">k8s: k + 8 lettere + s</span></dt>
+            <dd>
+              L'orchestratore di container: decide su quale macchina gira cosa,
+              riavvia ciò che muore, scala in base al carico, gestisce
+              aggiornamenti graduali. Nasce in Google dall'esperienza del
+              sistema interno Borg. Il gergo che sentirai: <em>pod</em> (l'unità
+              minima schedulabile, uno o più container insieme),
+              <em>deployment</em>, <em>service</em>, <em>ingress</em>,
+              <em>namespace</em>. È potentissimo e sproporzionato per la maggior
+              parte dei progetti, il che non ha mai fermato nessuno.
+            </dd>
+            <dd class="frase">«Il pod è in CrashLoopBackOff, guarda i log.»</dd>
+          </div>
+          <div class="voce">
+            <dt>Terraform, Ansible, Helm</dt>
+            <dd>
+              Gli strumenti dell'infrastruttura come codice.
+              <em>Terraform</em> descrive le risorse cloud in file dichiarativi
+              e le porta allo stato descritto (<code>plan</code> mostra cosa
+              cambierebbe, <code>apply</code> lo fa); <em>Ansible</em> configura
+              macchine già esistenti; <em>Helm</em> è il gestore di pacchetti di
+              Kubernetes, con i suoi <em>chart</em>.
+            </dd>
+            <dd class="frase">
+              «Fai un terraform plan e incollalo nella PR, così vediamo cosa
+              tocca.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>AWS, GCP, Azure</dt>
+            <dd>
+              I tre grandi fornitori cloud. Vale la pena conoscere almeno i nomi
+              di AWS, che fanno da lingua franca: <em>EC2</em> (macchine
+              virtuali), <em>S3</em> (archiviazione di oggetti — «mettilo su S3»
+              si dice anche quando S3 non c'entra), <em>RDS</em> (database
+              gestiti), <em>Lambda</em> (funzioni serverless), <em>IAM</em>
+              (identità e permessi, il posto dove tutti sbagliano).
+            </dd>
+            <dd class="frase">
+              «Il file finisce su S3, e la Lambda si attiva sull'evento di
+              caricamento.»
+            </dd>
+          </div>
+        </dl>
+
+        <h3>Guardare cosa sta succedendo</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Grafana e Prometheus</dt>
+            <dd>
+              La coppia open source più diffusa dell'osservabilità.
+              <em>Prometheus</em> raccoglie e conserva le metriche e le
+              interroga con il suo linguaggio, PromQL; <em>Grafana</em> le
+              disegna in cruscotti. «Guarda il Grafana» significa quasi sempre
+              «apri il cruscotto principale del nostro servizio».
+            </dd>
+            <dd class="frase">
+              «Sul Grafana si vede il picco alle 14:07, coincide col deploy.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Datadog, New Relic, Splunk, ELK</dt>
+            <dd>
+              Le piattaforme commerciali che mettono metriche, log e tracce in
+              un posto solo. <em>Splunk</em> è storicamente il re della ricerca
+              sui log (e delle fatture salate); <em>ELK</em> — Elasticsearch,
+              Logstash, Kibana — è l'equivalente open source; <em>Datadog</em> e
+              <em>New Relic</em> sono APM completi. Il termine
+              <strong>APM</strong> (<em>application performance monitoring</em>)
+              indica proprio questa categoria.
+            </dd>
+            <dd class="frase">
+              «Cerca su Datadog il trace ID che c'è nella segnalazione.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Sentry</dt>
+            <dd>
+              Il raccoglitore di errori: cattura le eccezioni delle
+              applicazioni, le raggruppa per firma, allega stack trace e
+              contesto e dice quanti utenti ha colpito ciascuna. È spesso il
+              primo posto dove si guarda quando qualcuno dice «non funziona».
+            </dd>
+            <dd class="frase">
+              «Su Sentry quell'errore è esploso da stamattina: 400 occorrenze,
+              90 utenti.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>OpenTelemetry <span class="orig">OTel</span></dt>
+            <dd>
+              Lo standard aperto — e ormai il default del settore — per produrre
+              tracce, metriche e log in un formato comune. Il suo senso è
+              politico più che tecnico: strumentare il codice una volta sola e
+              poter cambiare fornitore di osservabilità senza riscrivere tutto.
+            </dd>
+            <dd class="frase">
+              «Strumentiamo con OTel, così non ci leghiamo a Datadog.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>PagerDuty, Opsgenie, Statuspage</dt>
+            <dd>
+              Chi ti sveglia e chi lo racconta fuori.
+              <em>PagerDuty</em> gestisce turni, escalation e notifiche: è il
+              sostantivo dietro il verbo «essere paginati».
+              <em>Statuspage</em> è la pagina pubblica di stato che i clienti
+              guardano durante un disservizio — e tenerla aggiornata durante un
+              incidente è metà del lavoro di comunicazione.
+            </dd>
+            <dd class="frase">
+              «Se non rispondi in 5 minuti PagerDuty escala al secondario.»
+            </dd>
+          </div>
+        </dl>
+
+        <h3>Dati, identità, API</h3>
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Kafka, RabbitMQ, Redis</dt>
+            <dd>
+              <em>Kafka</em> è il registro distribuito di eventi: i messaggi
+              restano e si possono rileggere, il che lo rende adatto sia alla
+              messaggistica sia allo streaming di dati. <em>RabbitMQ</em> è la
+              coda classica orientata al singolo messaggio consumato.
+              <em>Redis</em> è l'archivio chiave-valore in memoria usato per
+              cache, sessioni, code leggere e blocchi distribuiti.
+            </dd>
+            <dd class="frase">
+              «Pubblichiamo su Kafka, il servizio di analytics rilegge
+              dall'inizio.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Snowflake, BigQuery, Databricks, dbt, Airflow</dt>
+            <dd>
+              Lo stack dei dati. <em>Snowflake</em> e <em>BigQuery</em> sono
+              warehouse cloud interrogabili in SQL; <em>Databricks</em> nasce
+              attorno a Spark ed è più orientato a calcolo e machine learning;
+              <em>dbt</em> è lo strumento che ha reso le trasformazioni SQL un
+              progetto software vero (versionato, testato, documentato);
+              <em>Airflow</em> orchestra i flussi periodici come grafi di
+              dipendenze (i famosi <em>DAG</em>).
+            </dd>
+            <dd class="frase">
+              «Il DAG di Airflow gira alle 3, e dbt ricostruisce le tabelle.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Okta, Auth0, Keycloak, Active Directory</dt>
+            <dd>
+              I fornitori di identità che stanno dietro l'SSO. <em>Okta</em> è
+              lo standard aziendale; <em>Auth0</em> è la scelta comune per
+              autenticare gli utenti di un prodotto; <em>Keycloak</em> è
+              l'alternativa open source installabile in casa; <em>AD</em> è il
+              vecchio direttorio Microsoft, con il suo protocollo <em>LDAP</em>,
+              ancora vivissimo nelle grandi organizzazioni.
+            </dd>
+            <dd class="frase">
+              «L'accesso passa da Okta, i gruppi vengono da AD.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Vault, 1Password</dt>
+            <dd>
+              Dove vivono i segreti: <em>HashiCorp Vault</em> per quelli dei
+              sistemi (credenziali dinamiche, cifratura, rotazione automatica),
+              i gestori di password aziendali per quelli delle persone.
+            </dd>
+            <dd class="frase">
+              «La password del database la prendi da Vault, non te la mando io.»
+            </dd>
+          </div>
+          <div class="voce">
+            <dt>Postman, Swagger / OpenAPI</dt>
+            <dd>
+              <em>Postman</em> è il coltellino svizzero per provare a mano le
+              API (e conservare le collezioni di richieste). <em>OpenAPI</em> è
+              lo standard con cui si descrive un'API HTTP in un file;
+              <em>Swagger</em> era il nome originale del progetto e sopravvive
+              come nome degli strumenti — in particolare della pagina di
+              documentazione navigabile generata dal file.
+            </dd>
+            <dd class="frase">
+              «C'è lo Swagger su /docs, provala direttamente da lì.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Confondere lo strumento con la pratica</span>
+          </h4>
+          <p>
+            «Facciamo agile» che significa «usiamo Jira» è la confusione più
+            diffusa del settore, e ne esistono decine di varianti: «abbiamo
+            l'osservabilità» perché c'è un Grafana con quaranta grafici che
+            nessuno guarda, «facciamo DevOps» perché esiste un team chiamato
+            DevOps, «siamo sicuri» perché la scansione delle dipendenze è verde.
+            Lo strumento è la parte comprabile; la pratica è la parte faticosa.
+            In colloquio, la domanda che distingue le due cose è sempre la
+            stessa:
+            <em>e poi cosa succede?</em> — chi guarda quel cruscotto, quando, e
+            cosa fa in base a quello che vede.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Sui nomi propri italiani si è formata una coniugazione tutta sua,
+            che all'inizio suona buffa e in tre giorni ti esce naturale:
+            <em>slackare</em>, <em>mergiare</em>, <em>committare</em>,
+            <em>pushare</em>, <em>deployare</em>, <em>shippare</em>,
+            <em>droppare</em>, <em>schedulare</em>, <em>triaggiare</em>,
+            <em>refactorare</em>. Non è pigrizia: quando un termine tecnico ha
+            un significato preciso e la traduzione italiana ne ha uno più vago,
+            l'anglismo verbalizzato è più efficiente —
+            <em>«ho mergiato»</em> dice una cosa sola,
+            <em>«ho unito»</em> dieci. Il buon senso è distinguere i contesti:
+            in un documento di specifica, in una tesi o parlando con un cliente
+            non tecnico, la parola italiana vale ancora la pena di essere
+            cercata.
+          </p>
+        </aside>
+
+        <!-- ============================================================
+             8. FOLKLORE
+             ============================================================ -->
+        <h2>Le leggi non scritte e il folklore</h2>
+
+        <p>
+          L'ultima famiglia è la più divertente e, sorprendentemente, la più
+          citata nelle discussioni serie. Sono osservazioni ripetute abbastanza
+          spesso da meritarsi un nome. Nessuna è una legge in senso scientifico
+          — non si dimostrano e hanno controesempi — ma servono a qualcosa di
+          preciso: dare un nome breve a una dinamica che altrimenti
+          richiederebbe cinque minuti di spiegazione ogni volta.
+        </p>
+
+        <dl class="glossario">
+          <div class="voce">
+            <dt>Legge di Conway</dt>
+            <dd>
+              «Le organizzazioni progettano sistemi che replicano la loro
+              struttura di comunicazione» (Melvin Conway, 1967). Tre squadre
+              produrranno tre componenti; se due squadre non si parlano,
+              l'interfaccia fra i loro pezzi sarà pessima. La conseguenza
+              pratica — la <em>manovra inversa di Conway</em> — è che per
+              ottenere l'architettura che vuoi, a volte devi prima cambiare
+              l'organigramma.
+            </dd>
+            <dd class="frase">
+              «Quell'API è brutta per legge di Conway: la fanno due team che si
+              parlano solo in riunione mensile.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Legge di Hyrum</dt>
+            <dd>
+              «Con un numero sufficiente di utenti di un'API, ogni comportamento
+              osservabile del sistema sarà usato da qualcuno, a prescindere da
+              cosa promette il contratto.» Significa che anche l'ordine casuale
+              con cui restituisci dei risultati, o il testo esatto di un
+              messaggio d'errore, diventano di fatto parte dell'API — e
+              cambiarli romperà qualcuno.
+            </dd>
+            <dd class="frase">
+              «Non possiamo cambiare l'ordine: per legge di Hyrum ci sarà
+              qualcuno che ci conta sopra.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Legge di Goodhart</dt>
+            <dd>
+              «Quando una misura diventa un obiettivo, cessa di essere una buona
+              misura.» Vale per la velocity, per la copertura dei test, per il
+              numero di ticket chiusi e per qualunque cosa venga legata a una
+              valutazione.
+            </dd>
+            <dd class="frase">
+              «Se premiamo chi chiude più ticket, avremo ticket più piccoli, non
+              più lavoro fatto.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Legge di Brooks</dt>
+            <dd>
+              «Aggiungere persone a un progetto software in ritardo lo fa
+              ritardare ulteriormente» (<em>The Mythical Man-Month</em>, 1975).
+              Il motivo: chi arriva va formato da chi c'era, e i canali di
+              comunicazione crescono col quadrato delle persone. Dallo stesso
+              libro viene <em>No Silver Bullet</em>: non esiste una singola
+              tecnologia che decuplichi la produttività, perché la difficoltà
+              essenziale del software è la complessità del problema, non gli
+              strumenti.
+            </dd>
+            <dd class="frase">
+              «Mettere due persone in più adesso ci fa arrivare più tardi, non
+              prima.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Hofstadter e il 90/90</dt>
+            <dd>
+              La <em>legge di Hofstadter</em>: «ci vuole sempre più tempo del
+              previsto, anche tenendo conto della legge di Hofstadter». La
+              <em>regola del novanta-novanta</em>: il primo 90% del codice
+              occupa il 90% del tempo, il restante 10% occupa l'altro 90%. Sono
+              battute, e sono anche la ragione statistica per cui le stime vanno
+              raddoppiate.
+            </dd>
+            <dd class="frase">
+              «Manca solo l'ultimo 10%» — la frase più pericolosa del mestiere.
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Bikeshedding
+              <span class="orig">legge della futilità di Parkinson</span>
+            </dt>
+            <dd>
+              In una riunione, il tempo speso su un argomento è inversamente
+              proporzionale alla sua importanza. L'esempio originale di
+              Parkinson (1957): un comitato approva in due minuti una centrale
+              nucleare — troppo complessa perché qualcuno abbia opinioni — e
+              discute per quarantacinque il colore della tettoia per le
+              biciclette, su cui tutti si sentono competenti. Il nome
+              informatico arriva da una mail furibonda di Poul-Henning Kamp alla
+              lista di FreeBSD nel 1999.
+            </dd>
+            <dd class="frase">
+              «Stiamo bikeshedding sul nome della variabile, decidiamo e andiamo
+              avanti.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Yak shaving <span class="orig">tosare lo yak</span></dt>
+            <dd>
+              La catena di attività preparatorie che ti allontana sempre di più
+              dal compito iniziale: devo correggere un bug → serve aggiornare la
+              libreria → serve una versione nuova del runtime → il gestore di
+              pacchetti non parte → e a mezzanotte sei a tosare uno yak. Il nome
+              viene da un episodio dei <em>Ren &amp; Stimpy</em>, via MIT.
+            </dd>
+            <dd class="frase">
+              «Sono in pieno yak shaving: volevo cambiare un colore e sto
+              aggiornando Node.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Rubber duck debugging</dt>
+            <dd>
+              Spiegare il proprio problema ad alta voce a un oggetto inanimato —
+              tradizionalmente una paperella di gomma — e trovare la soluzione a
+              metà spiegazione. Funziona perché costringe a rendere espliciti i
+              passaggi che il pensiero salta. Il collega umano è una paperella
+              più costosa che a volte risponde.
+            </dd>
+            <dd class="frase">
+              «Aspetta, ho capito mentre te lo spiegavo. Grazie paperella.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Cargo cult programming</dt>
+            <dd>
+              Copiare la forma di una pratica senza capirne la sostanza:
+              l'annotazione aggiunta perché «altrimenti non funziona», la
+              configurazione copiata da Stack Overflow, i test scritti per far
+              salire una percentuale. L'immagine viene da un famoso discorso di
+              Richard Feynman sui culti del cargo melanesiani, che costruivano
+              piste e torri di controllo di paglia aspettando che tornassero gli
+              aerei.
+            </dd>
+            <dd class="frase">
+              «Quel try/catch vuoto è cargo cult: nessuno sa più perché sta lì.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>
+              Chesterton's fence
+              <span class="orig">il recinto di Chesterton</span>
+            </dt>
+            <dd>
+              Se trovi un recinto in mezzo a un campo e non capisci perché ci
+              sia, non abbatterlo finché non lo scopri. Tradotto: quel controllo
+              strano nel codice, quella clausola nella query, quel
+              <code>sleep(200)</code> apparentemente assurdo probabilmente
+              risolvevano un problema che tornerà il giorno dopo che li avrai
+              tolti. Il rimedio non è la paralisi: è <code>git log</code> e
+              <code>git blame</code>.
+            </dd>
+            <dd class="frase">
+              «Prima di togliere quel filtro guarda il blame: sembra un recinto
+              di Chesterton.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Premature optimization</dt>
+            <dd>
+              «L'ottimizzazione prematura è la radice di ogni male» — la
+              citazione più abusata dell'informatica. La frase completa di
+              Donald Knuth (1974) dice qualcosa di più sottile: dovremmo
+              dimenticare le piccole efficienze <em>nel 97% dei casi</em>, ma
+              «non dobbiamo lasciarci sfuggire le opportunità in quel 3%
+              critico». Non è un permesso di scrivere codice lento: è un invito
+              a <em>misurare prima</em> di decidere dove ottimizzare.
+            </dd>
+            <dd class="frase">
+              «Prima profiliamo: ottimizzare a naso è ottimizzazione prematura.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Heisenbug e famiglia</dt>
+            <dd>
+              L'<em>heisenbug</em> sparisce quando provi a osservarlo (il
+              debugger cambia i tempi, e la condizione di gara non si presenta
+              più). Il <em>bohrbug</em> è quello buono: sempre riproducibile. Il
+              <em>mandelbug</em> ha cause così caotiche da sembrare casuale. Lo
+              <em>schrödinbug</em> è il più poetico: codice palesemente
+              sbagliato che ha funzionato per anni finché qualcuno non ha letto
+              il sorgente e si è accorto che non poteva funzionare — e da quel
+              momento smette.
+            </dd>
+            <dd class="frase">
+              «È un heisenbug: con i log attivi non si riproduce.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>«Works on my machine»</dt>
+            <dd>
+              La frase-simbolo della differenza fra ambienti, e la ragione
+              culturale per cui esistono i container. Sopravvive nella forma
+              moderna «in staging funziona» e in un adesivo che circola nei
+              corridoi.
+            </dd>
+            <dd class="frase">
+              «Sul mio funziona» — «allora spediamo il tuo portatile al
+              cliente».
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>XY problem</dt>
+            <dd>
+              Chiedere aiuto sulla tua <em>soluzione tentata</em> (Y) invece che
+              sul <em>problema vero</em> (X), facendo perdere tempo a tutti. È
+              il motivo per cui, quando chiedi aiuto, la prima domanda che
+              riceverai è spesso «ma cosa stai cercando di ottenere?».
+            </dd>
+            <dd class="frase">
+              «Aspetta, questo è un XY problem: perché ti serve leggere quel
+              file in quel modo?»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Foobar, hello world, lorem ipsum</dt>
+            <dd>
+              I segnaposto rituali. <em>foo</em> e <em>bar</em> sono i nomi di
+              variabili quando il nome non conta (probabilmente dall'acronimo
+              militare <em>FUBAR</em>); <em>hello world</em> è il primo
+              programma di ogni linguaggio dal libro di Kernighan e Ritchie del
+              1978; <em>lorem ipsum</em> è il testo finto dei mockup, un
+              Cicerone storpiato dai tipografi del Cinquecento.
+            </dd>
+            <dd class="frase">
+              «Per ora ci metto un lorem ipsum, i testi arrivano giovedì.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Rule of three <span class="orig">regola del tre</span></dt>
+            <dd>
+              Non astrarre alla seconda occorrenza: aspetta la terza. Con due
+              casi non hai abbastanza informazione per sapere cosa varia
+              davvero, e l'astrazione che costruisci sarà sbagliata — e
+              un'astrazione sbagliata costa più della duplicazione che voleva
+              eliminare.
+            </dd>
+            <dd class="frase">
+              «È la seconda volta che lo copio: per la regola del tre aspetto
+              ancora.»
+            </dd>
+          </div>
+
+          <div class="voce">
+            <dt>Impostor syndrome</dt>
+            <dd>
+              La sensazione persistente di essere l'unico a non capire, e che
+              prima o poi se ne accorgeranno. È diffusissima in questo mestiere
+              per una ragione strutturale: si lavora costantemente al limite
+              delle proprie competenze, e si vede il codice finito degli altri,
+              mai le tre ore che ci hanno messo. Vale la pena conoscere il nome,
+              se non altro per riconoscerla.
+            </dd>
+            <dd class="frase">
+              «Anche il senior googla come si concatenano due liste.»
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Molto di questo lessico ha una casa fisica: lo <em>Jargon File</em>,
+            iniziato nel 1975 a Stanford e portato avanti per decenni fra il MIT
+            e Berkeley, poi pubblicato da Eric Raymond come
+            <em>The New Hacker's Dictionary</em>. È il motivo per cui parole
+            nate come battute interne di quattro laboratori universitari —
+            <em>foo</em>, <em>bogus</em>, <em>kludge</em>,
+            <em>yak shaving</em> — oggi si usano in una riunione aziendale a
+            Torino senza che nessuno sappia perché. Vale la pena sfogliarlo
+            almeno una volta: è il documento che dimostra che l'informatica ha
+            una <em>cultura</em>, non solo una tecnica.
+          </p>
+        </aside>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Come si impara davvero il gergo di un'azienda</span
+            >
+          </h4>
+          <p>
+            Ogni azienda ha il suo dialetto sopra questo vocabolario comune:
+            acronimi di prodotti interni, nomi di servizi con riferimenti che
+            nessuno ricorda più, riti che si chiamano in modo strano. Tre
+            abitudini che funzionano meglio di qualunque glossario: tenere un
+            file personale in cui annoti ogni sigla sentita e non capita (in due
+            settimane si riempie, e in due mesi non serve più); chiedere sempre
+            in canale pubblico e non in privato, perché quasi sempre c'è qualcun
+            altro che non aveva capito; e — la più importante — chiedere subito,
+            il primo mese, quando è socialmente gratis. Al terzo mese chiedere
+            cosa vuol dire una sigla che hai sentito venti volte costa molto di
+            più.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Quasi ogni parola del gergo è la cicatrice di un problema reale:
+            capire da dove viene vale più che memorizzarne la definizione.
+          </li>
+          <li>
+            Il vocabolario agile serve a rendere il lavoro
+            <em>visibile e negoziabile</em>; quando diventa un rito senza
+            retrospettiva, resta solo la burocrazia.
+          </li>
+          <li>
+            Debito tecnico è una scelta consapevole con un interesse da pagare,
+            non un sinonimo di codice scritto male.
+          </li>
+          <li>
+            Separare <em>deploy</em> da <em>release</em> è l'idea che rende
+            possibili feature flag, canary e rollback: il rilascio smette di
+            essere un evento.
+          </li>
+          <li>
+            SLO ed error budget trasformano la discussione «veloci o stabili?»
+            in un numero condiviso, invece che in una questione di carattere.
+          </li>
+          <li>
+            I microservizi rispondono a un problema organizzativo — la legge di
+            Conway — non a un problema di prestazioni.
+          </li>
+          <li>
+            Metà dei nomi che sentirai sono marchi, non concetti: impara la
+            <em>categoria</em> (gestore di ticket, APM, orchestratore) e il
+            prodotto lo impari in un pomeriggio.
+          </li>
+          <li>
+            Le «leggi» non sono leggi: sono scorciatoie linguistiche per
+            dinamiche ricorrenti. Sono utili esattamente finché non le si usa
+            per chiudere una discussione.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >La legge di Conway: perché l'organigramma finisce dentro
+              l'architettura</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Scrivere un design doc: la forma che rende discutibile una scelta
+              tecnica</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
