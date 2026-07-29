@@ -33,7 +33,7 @@ Prima di scrivere:
 
 Salva la pagina nella cartella dell'area, aggiorna l'`index.html`, e in chat dì solo dove trovarla e cosa contiene, in poche righe: la lezione si legge lì, non in chat.
 
-Chiudi il messaggio proponendo il comando per archiviare la conversazione, già compilato col numero e il titolo della lezione — es. `Per archiviare questa chat prima del /clear: /rename "07 · consistent hashing"`. È un promemoria da incollare: `/rename` è un comando del client, non posso eseguirlo io.
+Chiudi il messaggio proponendo il comando per archiviare la conversazione, già compilato col numero e il titolo della lezione — es. «Per archiviare questa chat prima del /clear: `/rename 07 · consistent hashing`». **Senza virgolette attorno al titolo**: il client se le prende come parte del nome. È un promemoria da incollare: `/rename` è un comando del client, non posso eseguirlo io.
 
 ## 3. Dettagli (a richiesta)
 
