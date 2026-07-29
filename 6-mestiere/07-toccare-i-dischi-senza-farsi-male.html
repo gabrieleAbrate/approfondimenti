@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Toccare i dischi senza farsi male · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 7,
+        "titolo": "Toccare i dischi senza farsi male",
+        "sottotitolo": "Il metodo: diagnosticare in sola lettura, verificare un backup, progettare una procedura reversibile — e clonare un sistema Linux, fase per fase",
+        "area": "mestiere",
+        "tag": ["mestiere", "sistemi", "linux", "backup", "metodo"],
+        "data": "2026-07-29",
+        "minuti": 24,
+        "sommario": "Le operazioni sui dischi si sbagliano una volta sola. La regola dello scrivere meno, la diagnosi in sola lettura prima di qualunque riparazione, perché un backup non riletto non è un backup, come si legge un comando distruttivo prima di premere Invio, e come si progetta una procedura con un solo punto di non ritorno — con la clonazione di un sistema Ubuntu su un altro disco come caso svolto."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Semaforo del rischio: un pallino colorato accanto al titolo di fase.
+         Serve solo qui, dove ogni operazione va etichettata per reversibilità. */
+      .rischio {
+        display: inline-block;
+        width: 0.62em;
+        height: 0.62em;
+        border-radius: 50%;
+        margin-right: 0.4em;
+        vertical-align: 0.06em;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+      }
+      .rischio.verde {
+        background: var(--conferma);
+      }
+      .rischio.giallo {
+        background: #c9922a;
+      }
+      .rischio.rosso {
+        background: var(--attenzione);
+      }
+
+      /* Checklist operative: caselle vuote da spuntare mentalmente,
+         non elenchi puntati. Sono il formato naturale di una procedura. */
+      .checklist {
+        margin: var(--s5) 0;
+        padding: var(--s4);
+        background: var(--fondo-2);
+        border: 1px solid var(--filo);
+        border-radius: 5px;
+      }
+      .checklist > h4 {
+        margin: 0 0 0.7rem;
+        font-family: var(--sans);
+        font-size: var(--t-piccolo);
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--accento);
+      }
+      .checklist ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .checklist li {
+        position: relative;
+        padding-left: 1.7rem;
+        margin: 0.45rem 0;
+        font-size: var(--t-piccolo);
+      }
+      .checklist li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.28em;
+        width: 0.85em;
+        height: 0.85em;
+        border: 1.5px solid var(--accento);
+        border-radius: 2px;
+      }
+
+      /* Le due colonne "prima di premere Invio": il comando e cosa può andare
+         storto, affiancati. */
+      .prima-di {
+        margin: var(--s5) 0;
+        border-top: 1px solid var(--filo);
+      }
+      .prima-di > div {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 1.4rem;
+        padding: 0.85rem 0;
+        border-bottom: 1px solid var(--filo);
+      }
+      .prima-di .cmd {
+        font-family: var(--mono);
+        font-size: 0.82em;
+        color: var(--accento);
+        word-break: break-word;
+      }
+      .prima-di .rischio-testo {
+        font-size: var(--t-piccolo);
+        color: var(--testo-tenue);
+      }
+      .prima-di .rischio-testo strong {
+        color: var(--attenzione);
+      }
+      @media (max-width: 40rem) {
+        .prima-di > div {
+          grid-template-columns: 1fr;
+          gap: 0.3rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Mestiere ·
+          <span class="numero">Lezione 07</span>
+        </p>
+
+        <h1>Toccare i dischi senza farsi male</h1>
+
+        <p class="sottotitolo">
+          Diagnosticare in sola lettura, verificare un backup, progettare una
+          procedura reversibile — e clonare un sistema Linux, fase per fase
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-29">29 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>24 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">mestiere</span>
+          <span class="tag">sistemi</span>
+          <span class="tag">linux</span>
+          <span class="tag">backup</span>
+        </p>
+      </header>
+
+      <div class="cappello">
+        <p>
+          Quasi tutto il software si può sbagliare più volte: si torna indietro
+          con <code>git</code>, si rilancia il test, si riavvia il container. Le
+          operazioni sui dischi no. Un <code>mkfs</code> sulla partizione
+          sbagliata, un <code>dd</code> con <code>of=</code> di un carattere
+          diverso, un ridimensionamento interrotto a metà: sono errori che non
+          hanno un annulla, e che ti tolgono qualcosa in un secondo.
+        </p>
+        <p>
+          Per questo, in questo campo, esiste un mestiere vero e proprio — un
+          insieme di abitudini che non sono paranoia ma tecnica. Questa lezione
+          le mette in fila: come si raccolgono prove senza toccare niente, come
+          si verifica che un backup sia davvero un backup, come si legge un
+          comando distruttivo <em>prima</em> di premere Invio, e soprattutto
+          come si progetta una procedura in modo che il punto di non ritorno sia
+          uno solo e tu sappia esattamente qual è.
+        </p>
+        <p>
+          Il caso svolto è la migrazione di un Ubuntu da un SSD esterno USB al
+          disco NVMe interno, accanto a Windows. La teoria di che cosa succede
+          sotto — blocchi, checksum, page cache, UUID, UEFI — sta nella
+          <a href="../4-sistemi/06-cosa-ce-sotto-un-file.html"
+            >lezione 06, «Che cosa c'è sotto un file»</a
+          >: qui si lavora.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <h2>La regola madre: fra due strade, quella che scrive meno</h2>
+
+        <p>
+          Se dovessi portarti a casa una riga sola da questa lezione, è questa.
+          È il criterio che decide quasi tutte le scelte tecniche quando si
+          lavora su un sistema che potrebbe essere malato, ed è quasi sempre
+          disponibile — perché per fare una stessa cosa, in Linux, esistono di
+          solito due o tre strade con costi di scrittura molto diversi.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Nel caso reale bisognava disattivare il driver <code>uas</code> per
+            un adattatore USB difettoso. Due strade equivalenti:
+          </p>
+          <p>
+            <strong>A)</strong> un file in <code>/etc/modprobe.d/</code> — la
+            via «canonica», che però impone di
+            <strong>rigenerare l'initramfs</strong>: riscrivere un file da un
+            centinaio di MB, indispensabile all'avvio, proprio su un
+            collegamento che sappiamo sbagliare le scritture. Se quel file esce
+            corrotto, la macchina non si avvia più.
+          </p>
+          <p>
+            <strong>B)</strong> un drop-in in <code>/etc/default/grub.d/</code>,
+            che fa riscrivere solo <code>grub.cfg</code>: pochi KB.
+          </p>
+          <p>
+            Stesso risultato, tre ordini di grandezza di differenza
+            nell'esposizione al rischio. Non è una sottigliezza: è la differenza
+            fra un sistema che si riavvia e uno che non si riavvia.
+          </p>
+        </div>
+
+        <p>
+          La regola ha un corollario che userai anche più spesso:
+          <strong>preferisci l'additivo al distruttivo</strong>. Creare qualcosa
+          di nuovo accanto al vecchio costa spazio; modificare il vecchio costa
+          la possibilità di tornare indietro. Lo spazio, di solito, ce l'hai.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Ogni scrittura è un'estrazione dalla lotteria, e tu decidi quanti
+              biglietti comprare</span
+            >
+          </h4>
+          <p>
+            Su hardware sano la probabilità che una singola scrittura vada
+            storta è trascurabile. Su hardware sospetto non lo è più, e diventa
+            <em>proporzionale al numero di byte scritti</em>. Nel caso reale il
+            conto era misurabile: 48 GB letti non producevano un solo errore,
+            ~300 MB scritti ne producevano uno. Con quel rapporto davanti,
+            «passo da GRUB invece che dall'initramfs» smette di essere una
+            preferenza stilistica e diventa aritmetica.
+          </p>
+          <p>
+            Lo stesso ragionamento vale in condizioni normali quando il costo
+            dell'errore è alto: un backup, una migrazione, un intervento in
+            produzione alle sette di sera. Non ti chiedi «qual è la strada
+            elegante», ti chiedi
+            <strong>quanta superficie sto esponendo</strong>.
+          </p>
+        </aside>
+
+        <h2>Prima di riparare, raccogli prove — e in sola lettura</h2>
+
+        <p>
+          L'istinto, davanti a un file corrotto, è ripararlo subito. È l'istinto
+          sbagliato per due motivi: riparando cancelli l'unica prova che hai, e
+          non sai ancora se stai riparando un sintomo o la causa. Se il guasto è
+          nel collegamento, il file riparato si romperà di nuovo — e nel
+          frattempo avrai scritto altri megabyte sul componente difettoso.
+        </p>
+        <p>
+          La prima fase di ogni indagine è quindi
+          <strong>interamente in sola lettura</strong>. Ecco la sequenza,
+          nell'ordine in cui conviene eseguirla: si va dal supporto verso
+          l'alto, perché ogni strato ha senso solo se quello sotto è sano.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># 1. IL SUPPORTO — il disco sta cedendo?  (-d sat serve solo via USB)</span>
+sudo smartctl -a -d sat /dev/sda
+<span class="c">#   guarda: 5, 179, 183, 187 (danni reali) · 199 CRC (qualità del cavo)</span>
+<span class="c">#           235 POR_Recovery (spegnimenti bruschi) · 241 (usura)</span>
+
+<span class="c"># 2. IL FILESYSTEM — ha mai registrato un errore?</span>
+sudo dumpe2fs -h /dev/sda2 | grep -E <span class="s">'state|Error|checked'</span>
+<span class="c">#   "FS Error count" non compare affatto = mai un errore in tutta la vita</span>
+
+<span class="c"># 3. IL KERNEL — ci sono errori di I/O, e in QUALI boot?</span>
+journalctl --list-boots
+<span class="k">for</span> b <span class="k">in</span> 0 -1 -2 -3 -4 -5; <span class="k">do</span>
+  <span class="k">echo</span> <span class="s">"=== boot $b ==="</span>
+  journalctl -k -b <span class="s">"$b"</span> --no-pager \
+    | grep -icE <span class="s">'I/O error|uas_eh|reset .*device|medium error'</span>
+<span class="k">done</span>
+<span class="c">#   un solo boot con conteggio &gt; 0 = hai la data del guasto</span>
+
+<span class="c"># 4. I DATI — quali file non corrispondono a quello che dovrebbero essere?</span>
+sudo debsums -c              <span class="c"># tutti i file gestiti da apt (~280 000)</span>
+<span class="k">for</span> r <span class="k">in</span> ~/workspace/*/; <span class="k">do</span> git -C <span class="s">"$r"</span> fsck --no-progress; <span class="k">done</span></code></pre>
+          <p class="didascalia">
+            Nessuno di questi comandi scrive un byte sui dischi da esaminare.
+            Puoi lanciarli tutti su un sistema di cui non ti fidi, e la peggior
+            conseguenza è che ci mettono qualche minuto.
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Il tuo software di verifica ce l'hai già: si chiama gestore di
+              pacchetti</span
+            >
+          </h4>
+          <p>
+            Su Debian e Ubuntu, <code>dpkg</code> conserva l'hash MD5 di ogni
+            file installato, e <code>debsums -c</code> li ricontrolla tutti. È
+            uno strumento sottovalutatissimo: in un colpo solo ti dice
+            <em>quali</em> file di sistema non sono più quelli originali. Su
+            Fedora e derivate l'equivalente è <code>rpm -Va</code>, che è
+            persino più informativo perché distingue cosa è cambiato
+            (dimensione, hash, permessi, data).
+          </p>
+          <p>
+            Attenzione a leggerne bene l'esito: i file di
+            <em>configurazione</em> che compaiono sono quasi sempre modifiche
+            tue, legittime. Sono i file di <em>programma</em> a non avere scuse.
+            Nel caso reale: 279 180 file controllati, 3 binari non
+            corrispondenti (danno vero), 1 file di configurazione (una modifica
+            voluta dal proprietario, da ignorare).
+          </p>
+          <p>
+            E per i tuoi dati? Un repository git si autoverifica con
+            <code>git fsck</code>, che ricalcola l'hash di ogni oggetto: è sola
+            lettura e dura pochi minuti. Tutto il resto — la cartella con il
+            materiale universitario, le foto — non ha alcun checksum, e
+            <strong>quello è il dato che rischi davvero</strong>, perché è anche
+            l'unico che non puoi riscaricare.
+          </p>
+        </aside>
+
+        <h3>Le due domande che separano il vero danno dal falso allarme</h3>
+
+        <p>
+          Quando un file risulta diverso da come dovrebbe essere, non hai ancora
+          concluso niente. Devi rispondere a due domande, in ordine, e sono
+          entrambe a costo zero.
+        </p>
+
+        <div class="checklist">
+          <h4>Prima di dichiarare corrotto un file</h4>
+          <ul>
+            <li>
+              <strong
+                >È rotto sul disco, o è la lettura ad essere andata
+                storta?</strong
+              >
+              Rileggilo cinque volte: hash sempre uguale (e sbagliato) = danno
+              reale; hash che cambia = problema di collegamento, il file sotto
+              potrebbe essere sanissimo.
+            </li>
+            <li>
+              <strong>Che forma ha il danno?</strong> Estrai l'originale dal
+              pacchetto e confronta blocco per blocco. Una sola zona contigua,
+              allineata a confini tondi = qualcosa ha scritto nel posto
+              sbagliato. Differenze sparse ovunque = il file è stato rigenerato
+              di proposito, non è danno.
+            </li>
+            <li>
+              <strong>L'operazione era finita?</strong> Durante il caso reale un
+              <code>.deb</code> risultò non corrispondente al proprio checksum
+              solo perché il download era ancora in corso. Verifica che non ci
+              sia niente in volo prima di trarre conclusioni.
+            </li>
+            <li>
+              <strong>Il riferimento è affidabile?</strong> Prima di confrontare
+              un file con «l'originale», verifica che l'originale sia integro:
+              controlla il pacchetto scaricato contro i checksum del repository.
+              Altrimenti stai misurando con un metro storto.
+            </li>
+          </ul>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Riparare prima di aver capito, e poi credere di aver
+              risolto</span
+            >
+          </h4>
+          <p>
+            <code>apt install --reinstall</code> rimette a posto un file in
+            dieci secondi, e ti dà la sensazione precisa di aver risolto il
+            problema. Se la causa è a monte, hai solo azzerato il contatore: il
+            file tornerà a rompersi, magari fra due settimane, quando avrai
+            dimenticato il nesso. Peggio, hai distrutto l'unico esemplare del
+            danno che ti avrebbe permesso di riconoscerne la forma.
+          </p>
+          <p>
+            La sequenza giusta è sempre:
+            <strong>copia il file rovinato da parte</strong>, capisci la forma
+            del danno, formula un'ipotesi sulla causa, applica la mitigazione
+            <em>e solo alla fine</em> ripara. Poi verifica la riparazione in
+            modo indipendente — hash atteso, confronto byte per byte, prova
+            funzionale.
+          </p>
+        </aside>
+
+        <h2>Un backup che non hai riletto non è un backup</h2>
+
+        <p>
+          Copiare è facile, e proprio per questo la copia genera una fiducia che
+          non si è guadagnata. Una copia può nascere sbagliata — su un
+          collegamento difettoso è normale che accada — e può nascere
+          <em>incompleta</em> in modi che nessun messaggio di errore ti segnala.
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              I modi tipici in cui un backup si rovina in silenzio, e come li
+              scopri prima che sia tardi.
+            </caption>
+            <thead>
+              <tr>
+                <th>Cosa succede</th>
+                <th>Perché non te ne accorgi</th>
+                <th>Come lo scopri</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Byte alterati durante la copia</td>
+                <td>nessuno rilegge: il filesystem non ha checksum sui dati</td>
+                <td><code>diff -r</code> fra origine e copia</td>
+              </tr>
+              <tr>
+                <td>Link simbolici copiati come file (o persi)</td>
+                <td>
+                  NTFS e FAT non li supportano; il conteggio dei file torna lo
+                  stesso
+                </td>
+                <td>
+                  <code>find . -type l</code> sull'origine, prima di copiare
+                </td>
+              </tr>
+              <tr>
+                <td>Nomi rifiutati dalla destinazione</td>
+                <td>
+                  NTFS vieta <code>: * ? " &lt; &gt; |</code> e i nomi tipo
+                  <code>aux</code>, <code>con</code>
+                </td>
+                <td>
+                  <code>find . -name '*[:*?"&lt;&gt;|]*'</code> prima di copiare
+                </td>
+              </tr>
+              <tr>
+                <td>Permessi e proprietari persi</td>
+                <td>
+                  su NTFS non esistono: il file c'è, ma non è ripristinabile
+                </td>
+                <td>usa un archivio <code>tar</code> se devi conservarli</td>
+              </tr>
+              <tr>
+                <td>Copia troncata a metà</td>
+                <td>
+                  <code>cp</code> senza <code>sync</code>: i dati sono ancora in
+                  RAM quando stacchi il disco
+                </td>
+                <td><code>sync</code>, e poi rileggi</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># PRIMA di copiare: cerca ciò che la destinazione non saprà rappresentare</span>
+<span class="k">cd</span> ~/workspace/uni
+find . -type l                       <span class="c"># link simbolici</span>
+find . -name <span class="s">'*[:*?"&lt;&gt;|]*'</span>       <span class="c"># nomi illegali su NTFS</span>
+
+<span class="c"># COPIA — rsync, non cp: riprende, mostra il progresso, conserva i metadati</span>
+sudo mount /dev/nvme0n1p4 /mnt/dati
+sudo rsync -a --info=progress2 ~/workspace/uni /mnt/dati/backup-ubuntu/
+sync                                 <span class="c"># svuota la cache verso il dispositivo</span>
+
+<span class="c"># VERIFICA — il passaggio che quasi nessuno fa, ed è l'unico che conta</span>
+sudo diff -r --brief ~/workspace/uni /mnt/dati/backup-ubuntu/uni
+<span class="c">#   nessun output = i due alberi sono identici, file per file</span>
+sudo umount /mnt/dati</code></pre>
+          <p class="didascalia">
+            <code>diff -r --brief</code> rilegge davvero entrambe le copie e le
+            confronta: è lento quanto la copia stessa, ed è esattamente il tempo
+            che ti serve per sapere se hai un backup o un'illusione. Nel caso
+            reale: 2351 file da entrambe le parti, zero differenze.
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Che cosa NON mettere nel backup</span>
+          </h4>
+          <p>
+            Metà del lavoro è capire che quasi niente va salvato davvero. Nel
+            caso reale la home occupava 25 GB e i dati insostituibili erano
+            <strong>2,6 GB</strong>. Il resto era:
+          </p>
+          <ul>
+            <li>
+              <strong>cache e stato ricreabile</strong> — <code>.cache</code>,
+              <code>.npm</code>, <code>.local/share</code>, <code>.var</code>,
+              <code>node_modules</code>: si rigenerano da soli, e occupano più
+              di tutto il resto messo insieme;
+            </li>
+            <li>
+              <strong>ciò che è già altrove</strong> — i repository git già su
+              GitHub. Un <code>git push</code> è il backup migliore che hai, ed
+              è gratis;
+            </li>
+            <li>
+              <strong>il sistema</strong> — pacchetti, binari, librerie: si
+              riscaricano. Non ti serve l'immagine di un sistema operativo, ti
+              serve l'elenco di cosa ci avevi installato (<code
+                >apt-mark showmanual</code
+              >).
+            </li>
+          </ul>
+          <p>
+            Quello che resta — documenti, foto, materiale universitario, roba
+            che esiste in un posto solo — di solito sta in pochi GB e entra
+            ovunque. La domanda da farsi non è «quanto spazio serve», è
+            <strong>«che cosa non potrei riscaricare»</strong>.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Due copie sullo stesso computer sono una copia sola</span
+            >
+          </h4>
+          <p>
+            Nel caso reale il backup era stato messo su una partizione del disco
+            interno: ottima difesa contro il guasto del collegamento USB, difesa
+            <em>nulla</em> contro furto, caduta, liquido, o un errore di
+            partizionamento che colpisce l'intero disco. La regola classica si
+            chiama <strong>3-2-1</strong>: tre copie, su due supporti diversi,
+            almeno una fuori sede. È tarata sulle aziende, ma la parte che conta
+            davvero è l'<strong>uno</strong>: qualcosa che non sia dentro
+            quell'oggetto lì. Trascinare 3 GB in un cloud gratuito richiede
+            dieci minuti ed è l'unica copia che sopravvive al furto del
+            portatile.
+          </p>
+        </aside>
+
+        <h2>Leggere un comando prima di premere Invio</h2>
+
+        <p>
+          Esiste una piccola famiglia di comandi che non perdona. Non sono
+          molti, e vale la pena conoscerli uno per uno insieme al modo specifico
+          in cui ciascuno ti frega — perché sbagliano quasi sempre allo stesso
+          punto.
+        </p>
+
+        <div class="prima-di">
+          <div>
+            <span class="cmd">dd if=… of=/dev/sda</span>
+            <span class="rischio-testo"
+              ><strong>Il disco intero invece della partizione.</strong>
+              <code>of=/dev/sda</code> e <code>of=/dev/sda2</code> distano un
+              carattere e la differenza è «distruggo la tabella delle
+              partizioni» contro «scrivo dentro una partizione».
+              <code>dd</code> non chiede conferma e non stampa nulla mentre
+              lavora.</span
+            >
+          </div>
+          <div>
+            <span class="cmd">mkfs.ext4 /dev/nvme0n1p3</span>
+            <span class="rischio-testo"
+              ><strong>Il numero di partizione sbagliato.</strong> I nomi si
+              somigliano tutti e cambiano fra un boot e l'altro. Prima di
+              qualsiasi <code>mkfs</code>, esegui <code>lsblk -f</code> e
+              <em
+                >riconosci la partizione dalla sua etichetta e dalla sua
+                dimensione</em
+              >, non dal numero.</span
+            >
+          </div>
+          <div>
+            <span class="cmd">rsync -a /origine/ /dest</span>
+            <span class="rischio-testo"
+              ><strong>La barra finale.</strong> <code>/origine/</code> copia il
+              <em>contenuto</em> dentro la destinazione;
+              <code>/origine</code> (senza barra) copia
+              <em>la cartella stessa</em> dentro la destinazione. Con
+              <code>--delete</code> la differenza diventa distruttiva.</span
+            >
+          </div>
+          <div>
+            <span class="cmd">sudo nano /mnt/nuovo/etc/fstab</span>
+            <span class="rischio-testo"
+              ><strong>Il prefisso dimenticato.</strong> Modificare
+              <code>/etc/fstab</code> invece di
+              <code>/mnt/nuovo/etc/fstab</code> significa rendere non avviabile
+              il sistema da cui stai lavorando <em>in questo momento</em>.
+              Guarda il percorso nella barra dell'editor prima di salvare.</span
+            >
+          </div>
+          <div>
+            <span class="cmd">parted / gparted</span>
+            <span class="rischio-testo"
+              ><strong>Il disco sbagliato selezionato.</strong> GParted mostra
+              un disco per volta, con un menu a tendina in alto a destra che è
+              piccolo e si dimentica. Il disco su cui stai girando è quello che
+              non devi toccare mai.</span
+            >
+          </div>
+          <div>
+            <span class="cmd">fsck /dev/sda2</span>
+            <span class="rischio-testo"
+              ><strong>Su un filesystem montato.</strong> Il kernel modifica le
+              strutture mentre <code>fsck</code> le riscrive: puoi
+              <em>causare</em> il danno che stavi cercando. Si esegue solo da
+              smontato, o da un sistema avviato altrove.</span
+            >
+          </div>
+        </div>
+
+        <div class="checklist">
+          <h4>Le cinque righe da eseguire prima di ogni comando distruttivo</h4>
+          <ul>
+            <li>
+              <code>lsblk -f</code> — guarda la mappa e
+              <strong>riconosci il bersaglio da etichetta e dimensione</strong>,
+              mai dal solo nome.
+            </li>
+            <li>
+              <code>findmnt /</code> — sappi qual è il disco su cui stai
+              girando: è quello che non devi toccare.
+            </li>
+            <li>
+              Rileggi la riga <strong>da destra a sinistra</strong>. Gli errori
+              stanno quasi sempre nell'ultimo argomento, che è quello che si
+              guarda meno.
+            </li>
+            <li>
+              Se esiste, usa la prova a vuoto: <code>rsync --dry-run</code>,
+              <code>parted --script</code> mai prima di aver visto
+              <code>print</code>, GParted che accoda le operazioni e le applica
+              solo col segno di spunta.
+            </li>
+            <li>
+              Chiediti:
+              <strong
+                >«se questa riga fa la cosa peggiore che può fare, cosa
+                perdo?»</strong
+              >
+              Se la risposta non ti piace, il backup va fatto adesso, non dopo.
+            </li>
+          </ul>
+        </div>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Un'abitudine che costa niente e salva spesso:
+            <strong>etichetta le partizioni</strong>
+            (<code>e2label /dev/nvme0n1p6 ubuntu-root</code>). In
+            <code>lsblk -f</code> compare una colonna con il nome che hai scelto
+            tu, e a quel punto la domanda «era la p5 o la p6?» semplicemente non
+            si pone più. È lo stesso motivo per cui <code>fstab</code> usa gli
+            UUID: gli identificatori che il kernel assegna in ordine di scoperta
+            non sono identità, sono coincidenze.
+          </p>
+        </aside>
+
+        <h2>Progettare una procedura con un solo punto di non ritorno</h2>
+
+        <p>
+          Qui sta la differenza fra chi improvvisa e chi lavora. Una procedura
+          seria non è «una lista di comandi giusti»: è una lista in cui,
+          <strong>per ogni passo, sai come si torna indietro</strong> — e in cui
+          i passi da cui non si torna indietro sono pochissimi, isolati e
+          dichiarati.
+        </p>
+        <p>Il metodo è meccanico, e si applica a qualunque intervento:</p>
+
+        <div class="checklist">
+          <h4>Come si costruisce una procedura reversibile</h4>
+          <ul>
+            <li>
+              <strong>Scrivila prima.</strong> Fase per fase, comando per
+              comando, con l'esito atteso di ciascuno. Se non riesci a
+              scriverla, non l'hai capita abbastanza per eseguirla.
+            </li>
+            <li>
+              <strong>Etichetta ogni fase per rischio</strong>:
+              <span class="rischio verde"></span> sola lettura o creazione di
+              roba nuova · <span class="rischio giallo"></span> scrive, ma su
+              spazio vuoto o su file di cui hai copia ·
+              <span class="rischio rosso"></span> modifica strutture esistenti.
+            </li>
+            <li>
+              <strong>Per ogni fase, la colonna «come torno indietro».</strong>
+              Se una riga resta vuota, hai trovato il tuo punto di non ritorno:
+              deve essercene uno solo, e devi saperlo prima di arrivarci.
+            </li>
+            <li>
+              <strong>Rendi tutto additivo il più a lungo possibile.</strong>
+              Non spostare: copia. Non sostituire: affianca. La cancellazione
+              del vecchio è sempre l'ultima fase, mai una di quelle in mezzo.
+            </li>
+            <li>
+              <strong>Metti un collaudo prima dell'irreversibile</strong>, e una
+              quarantena fra i due: settimane, non minuti.
+            </li>
+            <li>
+              <strong
+                >Assicurati che la procedura sia leggibile dall'ambiente in cui
+                servirà.</strong
+              >
+              Dettaglio banale che fa perdere pomeriggi: se il piano è scritto
+              in un file su ext4 e la fase 1 si esegue da Windows, quel file da
+              lì non si vede. Copialo su una partizione comune <em>prima</em> di
+              riavviare.
+            </li>
+          </ul>
+        </div>
+
+        <p>
+          Applicato alla migrazione del caso reale, questo metodo produce un
+          risultato che vale la pena guardare da vicino: il sistema vecchio
+          <strong>non viene mai toccato</strong>. Non si sposta, non si
+          formatta, non si modifica — si <em>copia</em> altrove. Alla fine
+          esistono due Ubuntu funzionanti e si sceglie quale avviare da un menu.
+          Il punto di non ritorno è uno solo, sta alla fine, ed è separato da
+          settimane da tutto il resto.
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              La procedura di migrazione, con la colonna che conta davvero:
+              l'ultima.
+            </caption>
+            <thead>
+              <tr>
+                <th>Fase</th>
+                <th>Cosa</th>
+                <th>Rischio</th>
+                <th>Come torno indietro</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">0</td>
+                <td>Backup dei dati insostituibili, verificato</td>
+                <td><span class="rischio verde"></span> sicuro</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td class="num">1</td>
+                <td>
+                  Da Windows: <code>powercfg /h off</code>, rimpicciolire
+                  <code>C:</code>
+                </td>
+                <td><span class="rischio rosso"></span> delicato</td>
+                <td>lo spazio si può restituire a Windows</td>
+              </tr>
+              <tr>
+                <td class="num">2</td>
+                <td>Creare la partizione ext4 nello spazio libero</td>
+                <td><span class="rischio giallo"></span> attenzione</td>
+                <td>si cancella la partizione nuova</td>
+              </tr>
+              <tr>
+                <td class="num">3</td>
+                <td>Copiare il sistema con <code>rsync</code></td>
+                <td><span class="rischio giallo"></span> attenzione</td>
+                <td>si rifà da capo, l'originale è intatto</td>
+              </tr>
+              <tr>
+                <td class="num">4</td>
+                <td>Correggere il <code>fstab</code> del clone</td>
+                <td><span class="rischio giallo"></span> attenzione</td>
+                <td>c'è la copia <code>fstab.backup</code></td>
+              </tr>
+              <tr>
+                <td class="num">5</td>
+                <td>Installare GRUB nella ESP</td>
+                <td><span class="rischio giallo"></span> attenzione</td>
+                <td>il vecchio avvio resta sulla ESP del disco esterno</td>
+              </tr>
+              <tr>
+                <td class="num">6</td>
+                <td>Collaudo</td>
+                <td><span class="rischio verde"></span> sicuro</td>
+                <td>F12 e riparti dal vecchio sistema</td>
+              </tr>
+              <tr>
+                <td class="num">7</td>
+                <td>Bonifica con <code>debsums</code> sul sistema nuovo</td>
+                <td><span class="rischio verde"></span> sicuro</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td class="num">8</td>
+                <td>Formattare il vecchio disco</td>
+                <td><span class="rischio rosso"></span> delicato</td>
+                <td><strong>nessuno</strong> — solo dopo settimane di prova</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Le uniche due righe rosse sono la 1 e la 8, e sono separate da
+          settimane. Tutto ciò che sta in mezzo si annulla spegnendo e
+          riaccendendo. <strong>È così che deve venire una procedura</strong>, e
+          se la tua non viene così, di solito significa che stai sostituendo
+          dove potresti affiancare.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >La fase 1 è rossa, e non è per colpa di Linux</span
+            >
+          </h4>
+          <p>
+            Rimpicciolire una partizione è l'unica operazione dell'elenco che
+            <em>modifica una struttura esistente contenente dati</em>: bisogna
+            spostare il confine finale e riscrivere la voce nella tabella delle
+            partizioni. Se si interrompe a metà — un calo di corrente, un blocco
+            — quella partizione può non essere più leggibile.
+          </p>
+          <p>
+            Per questo si fa
+            <strong>con lo strumento del sistema proprietario</strong>: Gestione
+            disco di Windows conosce NTFS, sa quali file può spostare e quali
+            no. GParted su NTFS funziona bene, ma perché correre un rischio
+            evitabile sulla partizione che contiene il tuo altro sistema
+            operativo.
+          </p>
+          <p>
+            E per lo stesso motivo <strong>non si ingrandisce</strong> una
+            partizione che ha altre partizioni prima di sé. Con una disposizione
+            <code>C: | Dati | Recovery</code>, lo spazio liberato da
+            <code>C:</code> si forma <em>prima</em> di <code>Dati</code>, e una
+            partizione non cresce all'indietro: bisognerebbe spostarla
+            fisicamente, cioè riscrivere gigabyte in un'operazione lunga e non
+            interrompibile. È la manovra più rischiosa che ci sia, e quasi
+            sempre c'è un'alternativa che costa zero.
+          </p>
+        </aside>
+
+        <h2>Il caso svolto: clonare un sistema Linux su un altro disco</h2>
+
+        <p>
+          Ecco le fasi 2-5 per intero. L'obiettivo non è che tu impari a memoria
+          questi comandi, ma che tu veda <em>perché</em> ognuno è lì: la logica
+          è sempre la stessa e si riusa su qualunque migrazione.
+        </p>
+
+        <h3><span class="rischio giallo"></span> Fase 2 — la partizione</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT /dev/nvme0n1
+sudo parted /dev/nvme0n1 print free      <span class="c"># deve mostrare lo spazio liberato</span>
+
+<span class="c"># si crea con GParted, che accoda le operazioni e le applica solo</span>
+<span class="c"># quando premi la spunta: è la sua prova a vuoto</span>
+sudo gparted
+<span class="c">#   filesystem: ext4 · etichetta: ubuntu-root · tutto lo spazio non allocato</span>
+
+lsblk -f /dev/nvme0n1                    <span class="c"># prendi nota del NOME e dell'UUID</span></code></pre>
+        </div>
+
+        <h3><span class="rischio giallo"></span> Fase 3 — la copia</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>sudo mkdir -p /mnt/nuovo
+sudo mount /dev/nvme0n1p6 /mnt/nuovo
+
+<span class="evid">sudo rsync -aHAXx --info=progress2 --exclude=/swap.img / /mnt/nuovo/</span>
+
+<span class="c"># -a  permessi, proprietari, date, link simbolici</span>
+<span class="c"># -H  conserva gli hard link (senza, i duplicati diventano file separati)</span>
+<span class="c"># -A  ACL      -X  attributi estesi (senza, i permessi di sistema si rompono)</span>
+<span class="c"># -x  NON attraversa i confini di filesystem: è ciò che esclude da solo</span>
+<span class="c">#     /proc /sys /dev /run /boot/efi e la destinazione stessa</span>
+
+<span class="c"># lo swap si ricrea vuoto: copiarne 4 GB non ha alcun senso</span>
+sudo fallocate -l 4G /mnt/nuovo/swap.img
+sudo chmod 600 /mnt/nuovo/swap.img
+sudo mkswap /mnt/nuovo/swap.img
+
+du -shx /mnt/nuovo                       <span class="c"># deve somigliare all'originale</span></code></pre>
+          <p class="didascalia">
+            La riga evidenziata è tutta la clonazione. L'opzione
+            <code>-x</code> è la più importante e la meno conosciuta: senza,
+            <code>rsync</code> entra in <code>/proc</code> e in
+            <code>/sys</code>, che non sono file veri, e comincia a copiare la
+            destinazione dentro sé stessa. Con <code>-x</code> non serve nessuna
+            lista di esclusioni. Ed è interrompibile: <kbd>Ctrl+C</kbd> e
+            rilancia identico, riprende da dove era.
+          </p>
+        </div>
+
+        <h3>
+          <span class="rischio giallo"></span> Fase 4 — dire al clone chi è
+        </h3>
+
+        <p>
+          Il clone contiene ancora il <code>fstab</code> del vecchio sistema,
+          che punta a UUID di partizioni sull'altro disco. Se lo lasci così, il
+          sistema nuovo monterà il vecchio — e ti ritroverai a girare sull'SSD
+          difettoso credendo di essere migrato.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="k">echo</span> <span class="s">"radice nuova: $(sudo blkid -s UUID -o value /dev/nvme0n1p6)"</span>
+<span class="k">echo</span> <span class="s">"ESP interna : $(sudo blkid -s UUID -o value /dev/nvme0n1p1)"</span>
+
+sudo cp /mnt/nuovo/etc/fstab /mnt/nuovo/etc/fstab.backup
+sudo nano <span class="evid">/mnt/nuovo</span>/etc/fstab     <span class="c"># ← controlla il prefisso!</span></code></pre>
+        </div>
+
+        <div class="codice" data-lang="fstab">
+          <pre><code>UUID=&lt;uuid-radice-nuova&gt;  /          ext4  defaults    <span class="n">0</span> <span class="n">1</span>
+UUID=&lt;uuid-esp-interna&gt;   /boot/efi  vfat  umask=0077  <span class="n">0</span> <span class="n">1</span>
+/swap.img                 none       swap  sw          <span class="n">0</span> <span class="n">0</span></code></pre>
+        </div>
+
+        <h3>
+          <span class="rischio giallo"></span> Fase 5 — renderlo avviabile
+        </h3>
+
+        <p>
+          <code>chroot</code> significa «entra nel sistema clonato come se ci
+          fossi avviato»: da lì i comandi vedono <em>quel</em> sistema come
+          radice. Servono però alcuni ponti verso il kernel vero, che sta ancora
+          girando dall'altro disco.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>sudo mount /dev/nvme0n1p1 /mnt/nuovo/boot/efi
+df -h /mnt/nuovo/boot/efi                <span class="c"># servono ~20 MB liberi nella ESP</span>
+
+<span class="k">for</span> d <span class="k">in</span> /dev /dev/pts /proc /sys /sys/firmware/efi/efivars /run; <span class="k">do</span>
+  sudo mount --bind <span class="s">"$d"</span> <span class="s">"/mnt/nuovo$d"</span>
+<span class="k">done</span>
+sudo chroot /mnt/nuovo /bin/bash
+<span class="c"># --- da qui il prompt è DENTRO il sistema nuovo ---</span>
+
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu
+
+apt install os-prober                    <span class="c"># per far comparire Windows nel menu</span>
+sed -i <span class="s">'s/^GRUB_DISABLE_OS_PROBER=true/GRUB_DISABLE_OS_PROBER=false/'</span> /etc/default/grub
+update-grub                              <span class="c"># deve trovare sia Ubuntu che Windows</span>
+
+rm -f /etc/default/grub.d/99-uas-quirk.cfg   <span class="c"># qui non c'è più nessun bridge USB</span>
+update-grub
+
+<span class="k">exit</span>
+<span class="k">for</span> d <span class="k">in</span> /run /sys/firmware/efi/efivars /sys /proc /dev/pts /dev; <span class="k">do</span>
+  sudo umount <span class="s">"/mnt/nuovo$d"</span>
+<span class="k">done</span>
+sudo umount /mnt/nuovo/boot/efi &amp;&amp; sudo umount /mnt/nuovo &amp;&amp; sync</code></pre>
+          <p class="didascalia">
+            <code>efivars</code> è il montaggio che quasi tutte le guide
+            dimenticano: senza, <code>grub-install</code> copia i file nella ESP
+            ma non riesce a registrare la voce di avvio nella NVRAM del firmware
+            — e la macchina, al riavvio, non sa che quel sistema esiste. Gli
+            <code>umount</code> vanno fatti in ordine inverso rispetto ai
+            <code>mount</code>, altrimenti il kernel li dichiara occupati.
+          </p>
+        </div>
+
+        <h2>Il collaudo, e la quarantena che non si salta</h2>
+
+        <p>
+          «Si è avviato» non è un collaudo. La domanda giusta è
+          <strong>da dove</strong> si è avviato, e la risposta non si deduce
+          dall'aspetto del desktop — che è identico, perché è lo stesso sistema.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>findmnt /                          <span class="c"># DEVE mostrare /dev/nvme0n1p6</span>
+lsblk -o NAME,SIZE,MOUNTPOINT
+swapon --show                      <span class="c"># lo swap nuovo è attivo?</span>
+systemctl --failed                 <span class="c"># qualche servizio non è ripartito?</span>
+
+<span class="c"># e la prova che ti fa sorridere: da ~44 MB/s a qualche GB/s</span>
+dd if=/usr/lib/firmware/…  of=/dev/null bs=1M</code></pre>
+          <p class="didascalia">
+            Se <code>findmnt /</code> mostra ancora il vecchio disco, sei
+            avviato dal clone sbagliato: probabilmente il <code>fstab</code> non
+            è stato corretto, oppure il firmware ha scelto un'altra voce. Non è
+            un problema — è esattamente il tipo di errore che questa procedura
+            rende innocuo.
+          </p>
+        </div>
+
+        <div class="checklist">
+          <h4>Prima di dichiarare finita una migrazione</h4>
+          <ul>
+            <li>
+              <code>findmnt /</code> conferma il disco nuovo, e
+              <code>swapon --show</code> lo swap nuovo.
+            </li>
+            <li>
+              Bonifica: <code>sudo debsums -c</code> sul sistema nuovo. Ora giri
+              su hardware sano, quindi la verifica è finalmente
+              <strong>affidabile</strong> — è il passaggio che rende una
+              clonazione quasi equivalente a un'installazione pulita.
+            </li>
+            <li>
+              Verifica ciò che <code>debsums</code> non copre:
+              <code>/usr/local</code>, i pacchetti installati a mano, i
+              repository con <code>git fsck</code>.
+            </li>
+            <li>
+              Riavvia almeno due volte, e prova esplicitamente l'altro sistema
+              operativo dal menu.
+            </li>
+            <li>
+              <strong>Non cancellare niente.</strong> Il vecchio disco resta
+              intatto per settimane: finché non lo formatti hai un sistema di
+              riserva completo e avviabile, che è una cosa preziosa e non un
+              ingombro.
+            </li>
+          </ul>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Perché clonare invece di reinstallare</span>
+          </h4>
+          <p>
+            La saggezza corrente dice «installazione pulita», e in generale ha
+            ragione: si porta dietro meno cianfrusaglie. Ma è una scelta, non un
+            dogma, e va decisa sui fatti del caso. Qui la clonazione ha vinto
+            per tre ragioni concrete: non serviva alcuna chiavetta USB (che non
+            c'era), il sistema era
+            <strong>verificato file per file</strong> — 3 danneggiati su 279
+            180, tutti riparati — e la fase 7 di bonifica riscrive comunque dai
+            pacchetti ufficiali tutto ciò che non torna.
+          </p>
+          <p>
+            La clonazione ha però un limite da conoscere: si porta dietro anche
+            la <em>configurazione</em>, comprese le cose adattate all'hardware
+            vecchio. Nel caso reale c'era un quirk USB da rimuovere; altrove
+            potrebbero esserci regole <code>udev</code> legate a un dispositivo,
+            un <code>fstab</code> con montaggi che non esistono più, un
+            <code>initramfs</code> con moduli inutili. Vale la pena farci un
+            giro dopo il collaudo, con calma.
+          </p>
+        </aside>
+
+        <h2>Le trappole</h2>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >L'avvio rapido di Windows, il killer numero uno del dual
+              boot</span
+            >
+          </h4>
+          <p>
+            Con l'avvio rapido attivo, Windows non si spegne davvero: va in una
+            forma di ibernazione e lascia il filesystem NTFS in stato
+            <em>sporco</em>, con parte del suo stato ancora in un file di
+            ibernazione. Se poi Linux monta quella partizione in scrittura, le
+            due viste divergono e il danno è reale. Si disattiva con
+            <code>powercfg /h off</code> dal prompt come amministratore, e
+            <strong>non è opzionale</strong>. È l'errore più comune di chi mette
+            in piedi un doppio avvio, e il più costoso.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Scoprire BitLocker a partizionamento iniziato</span
+            >
+          </h4>
+          <p>
+            Se la partizione Windows è cifrata con BitLocker, toccarne i confini
+            senza aver prima sospeso la protezione può renderla inaccessibile —
+            e senza chiave di ripristino non c'è rimedio. Va verificato
+            <em>prima</em>, e l'indizio è semplice: se da Linux leggi il
+            filesystem NTFS e la sua etichetta, non è cifrata. Ma controlla
+            anche dal pannello di Windows, perché è una di quelle verifiche che
+            costano trenta secondi e valgono un disco.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Il comando che «non trova niente» perché non ha i permessi</span
+            >
+          </h4>
+          <p>
+            <code>/boot/grub/grub.cfg</code> ha permessi <code>600</code>: un
+            <code>grep</code> da utente normale fallisce, e se hai l'abitudine
+            di sopprimere gli errori con <code>2&gt;/dev/null</code> ti sembrerà
+            semplicemente che il file non contenga ciò che cerchi. Nella
+            diagnosi di sistema, <strong>l'output vuoto è ambiguo</strong>: può
+            voler dire «non c'è» oppure «non ho potuto guardare». Verifica
+            sempre l'<em>exit status</em> o rilancia con <code>sudo</code> prima
+            di concludere.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Vale la pena tenere il tutto scritto in un file, come è stato fatto
+            nel caso reale: un <code>DIAGNOSI.md</code> con le prove raccolte e
+            un <code>PIANO.md</code> con la procedura e le caselle da spuntare.
+            Non è burocrazia — serve a tre cose: ti obbliga a esplicitare le
+            ipotesi (e a scoprire quelle traballanti mentre le scrivi), ti
+            permette di riprendere il lavoro fra due settimane senza rifare la
+            diagnosi, e ti consente di farti aiutare da qualcun altro
+            consegnando un documento invece di un racconto. La memoria di
+            un'indagine tecnica dura molto meno di quanto credi.
+          </p>
+        </aside>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Il semaforo verde/giallo/rosso applicato ai passi di una procedura
+            non nasce nell'informatica: viene dall'aviazione e dalla medicina,
+            dove le
+            <em>checklist</em> si sono imposte dopo che l'analisi degli
+            incidenti ha mostrato una cosa scomoda — la maggior parte degli
+            errori gravi non veniva da incompetenza, ma da esperti che saltavano
+            un passo ovvio perché lo avevano già fatto mille volte. Atul
+            Gawande, in <em>The Checklist Manifesto</em> (2009), racconta come
+            una lista di cinque righe abbia dimezzato le infezioni in terapia
+            intensiva. L'informatica ha adottato la stessa idea con i
+            <em>runbook</em>: la checklist non serve a chi non sa cosa fare,
+            serve <strong>a chi lo sa e per questo va in automatico</strong>.
+          </p>
+        </aside>
+      </main>
+
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Fra due strade che ottengono lo stesso risultato,
+            <strong>scegli quella che scrive meno</strong>. Su hardware sospetto
+            il rischio è proporzionale ai byte scritti.
+          </li>
+          <li>
+            La diagnosi è tutta in sola lettura, e viene
+            <strong>prima</strong> della riparazione: riparare cancella la prova
+            e non ti dice se hai preso la causa o il sintomo.
+          </li>
+          <li>
+            Rileggi cinque volte per distinguere «rotto sul disco» da «letto
+            male», e guarda la <strong>forma</strong> del danno, non la
+            percentuale.
+          </li>
+          <li>
+            Un backup non riletto non è un backup:
+            <code>sync</code> e poi <code>diff -r --brief</code>. E due copie
+            dentro lo stesso computer sono una copia sola.
+          </li>
+          <li>
+            Prima di un comando distruttivo:
+            <code>lsblk -f</code>, riconosci il bersaglio da etichetta e
+            dimensione, rileggi la riga da destra a sinistra.
+          </li>
+          <li>
+            Una procedura si progetta con la colonna «come torno indietro»
+            accanto a ogni fase. I passi irreversibili devono essere uno o due,
+            isolati e dichiarati.
+          </li>
+          <li>
+            <strong>Additivo per default</strong>: copia invece di spostare,
+            affianca invece di sostituire, e cancella il vecchio settimane dopo
+            — se proprio devi.
+          </li>
+          <li>
+            Nella clonazione, l'opzione che fa tutto il lavoro è
+            <code>rsync -aHAXx</code>: la <code>x</code> esclude da sola
+            <code>/proc</code>, <code>/sys</code>, <code>/dev</code> e la
+            destinazione.
+          </li>
+        </ul>
+      </section>
+
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../4-sistemi/06-cosa-ce-sotto-un-file.html"
+              >Che cosa c'è sotto un file — la teoria: blocchi, checksum, page
+              cache, SMART, UEFI e UUID</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >LUKS e la cifratura del disco: cosa cambia in una migrazione
+              quando la radice è cifrata</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>

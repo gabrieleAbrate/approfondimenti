@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Che cosa c'è sotto un file · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 6,
+        "titolo": "Che cosa c'è sotto un file",
+        "sottotitolo": "Gli otto strati fra open() e la memoria flash, e i tre punti in cui nessuno controlla niente",
+        "area": "sistemi",
+        "tag": ["sistemi", "storage", "filesystem", "linux", "hardware"],
+        "data": "2026-07-29",
+        "minuti": 22,
+        "sommario": "Un file leggibile non è un file integro. Blocchi e LBA, perché ext4 mette checksum sui metadati e non sui dati, la page cache che fa funzionare un binario una volta sola, che cosa misura davvero SMART, il bridge SATA-USB come strato che nessuno sorveglia, e come UEFI trova un sistema operativo fra GPT, ESP e UUID."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* La pila degli strati: una colonna di riquadri, dal syscall alla NAND.
+         Serve solo qui, dove tutto il discorso è "chi si fida di chi". */
+      .pila {
+        margin: var(--s5) 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .pila .strato {
+        display: grid;
+        grid-template-columns: 11rem 1fr;
+        gap: 0.75rem;
+        align-items: baseline;
+        padding: 0.6rem 0.9rem;
+        background: var(--fondo-2, #f5f3ee);
+        border-left: 3px solid var(--filo);
+        font-size: var(--t-piccolo);
+      }
+      .pila .strato .nome {
+        font-family: var(--mono);
+        font-size: 0.85em;
+        color: var(--accento);
+        font-weight: 600;
+      }
+      .pila .strato .che {
+        color: var(--testo-tenue);
+      }
+      /* Gli strati che verificano qualcosa contro quelli che si fidano e basta. */
+      .pila .strato.verifica {
+        border-left-color: var(--conferma);
+        background: var(--conferma-tenue);
+      }
+      .pila .strato.cieco {
+        border-left-color: var(--attenzione);
+        background: var(--attenzione-tenue);
+      }
+      .pila .legenda {
+        margin-top: 0.6rem;
+        font-size: var(--t-piccolo);
+        color: var(--testo-tenue);
+      }
+      .pila .legenda .q {
+        display: inline-block;
+        width: 0.7em;
+        height: 0.7em;
+        margin-right: 0.25em;
+        vertical-align: baseline;
+        border-radius: 2px;
+      }
+      .pila .legenda .q.ok {
+        background: var(--conferma);
+      }
+      .pila .legenda .q.no {
+        background: var(--attenzione);
+      }
+
+      @media (max-width: 40rem) {
+        .pila .strato {
+          grid-template-columns: 1fr;
+          gap: 0.15rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Sistemi ·
+          <span class="numero">Lezione 06</span>
+        </p>
+
+        <h1>Che cosa c'è sotto un file</h1>
+
+        <p class="sottotitolo">
+          Gli otto strati fra <code>open()</code> e la memoria flash, e i tre
+          punti in cui nessuno controlla niente
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-07-29">29 luglio 2026</time>
+          <span class="sep">·</span>
+          <span>22 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">sistemi</span>
+          <span class="tag">storage</span>
+          <span class="tag">filesystem</span>
+          <span class="tag">linux</span>
+        </p>
+      </header>
+
+      <div class="cappello">
+        <p>
+          Un file che si apre non è un file integro. Fra la riga
+          <code>open("/usr/bin/gh")</code> e le celle di memoria flash che
+          contengono davvero quei byte ci sono otto strati di software e di
+          firmware, ognuno dei quali traduce un indirizzo in un altro indirizzo
+          e poi <em>si fida</em> di quello sotto. Dove la fiducia non è coperta
+          da un controllo, un errore non diventa un messaggio: diventa un dato
+          sbagliato consegnato come buono.
+        </p>
+        <p>
+          Questa lezione smonta la pila. Alla fine saprai leggere una tabella
+          SMART senza confondere «errore rilevato» con «errore avvenuto», saprai
+          perché un eseguibile può funzionare una volta sola e mai più, perché
+          <code>ext4</code> può dichiararsi <em>clean</em> mentre i tuoi file
+          marciscono, e come fa una macchina accesa da un secondo a trovare un
+          sistema operativo su un disco che non ha mai visto.
+        </p>
+        <p>
+          Il caso che fa da filo conduttore è vero e recente: un Ubuntu che gira
+          da un SSD esterno collegato via USB e che si è messo a corrompere file
+          in silenzio. Non è un esempio didattico costruito a tavolino, ed è
+          proprio per questo che è utile.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <h2>La pila: otto traduttori e tre punti ciechi</h2>
+
+        <p>
+          Quando un programma chiede un file, non chiede byte a un disco: chiede
+          a Linux, che chiede a un filesystem, che chiede a un sottosistema a
+          blocchi, che chiede a un driver, che parla con un controller, che
+          parla con un firmware, che infine accende dei transistor. Ogni
+          passaggio è una traduzione: da <em>offset dentro un file</em> a
+          <em>blocco logico del filesystem</em>, poi a
+          <em>settore del dispositivo</em>, poi a
+          <em>pagina fisica della NAND</em>.
+        </p>
+
+        <div class="pila">
+          <div class="strato">
+            <span class="nome">applicazione</span>
+            <span class="che"
+              ><code>read(fd, buf, n)</code> — parla di offset dentro un
+              file</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">VFS</span>
+            <span class="che"
+              >lo strato astratto di Linux: stesso <code>read()</code> per ext4,
+              NTFS, un file di rete, una chiavetta</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">page cache</span>
+            <span class="che"
+              >la RAM che tiene le pagine già lette o ancora da scrivere — qui
+              il disco può non essere nemmeno coinvolto</span
+            >
+          </div>
+          <div class="strato verifica">
+            <span class="nome">ext4</span>
+            <span class="che"
+              >traduce offset → blocchi;
+              <strong>verifica i metadati</strong> con
+              <code>metadata_csum</code>, <strong>non i dati</strong></span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">block layer</span>
+            <span class="che"
+              >mette in coda, riordina e fonde le richieste; parla in
+              <abbr title="Logical Block Address">LBA</abbr>, settori da 512
+              byte</span
+            >
+          </div>
+          <div class="strato cieco">
+            <span class="nome">driver (uas / usb-storage)</span>
+            <span class="che"
+              >impacchetta comandi SCSI dentro pacchetti USB — se qui va storto,
+              nessuno se ne accorge</span
+            >
+          </div>
+          <div class="strato cieco">
+            <span class="nome">bridge SATA-USB</span>
+            <span class="che"
+              >un chip di terze parti che riconverte USB in SATA:
+              <strong
+                >lo strato meno sorvegliato dell'intera catena</strong
+              ></span
+            >
+          </div>
+          <div class="strato verifica">
+            <span class="nome">firmware SSD</span>
+            <span class="che"
+              >traduce LBA → pagina fisica (<abbr
+                title="Flash Translation Layer"
+                >FTL</abbr
+              >); <strong>ECC su ogni pagina</strong>, wear leveling, cache di
+              scrittura</span
+            >
+          </div>
+          <div class="strato verifica">
+            <span class="nome">NAND</span>
+            <span class="che"
+              >le celle vere; deteriorano, e l'ECC del firmware lo compensa
+              finché può</span
+            >
+          </div>
+          <p class="legenda">
+            <span class="q ok"></span> lo strato verifica qualcosa e può
+            accorgersi di un errore &nbsp;·&nbsp; <span class="q no"></span> lo
+            strato trasporta e basta: un errore qui esce come dato valido
+          </p>
+        </div>
+
+        <p>
+          La forma di questa pila spiega quasi tutto ciò che segue. La memoria
+          flash è protetta da ECC. I metadati del filesystem sono protetti da
+          checksum. Il trasporto SATA e quello USB hanno un CRC per pacchetto.
+          Ma
+          <strong>nessuno verifica il percorso da capo a fondo</strong>: non
+          esiste, in questa catena, nessuno che si segni «il file
+          <code>gh</code> ha hash X» e lo ricontrolli quando lo rilegge. Ogni
+          strato garantisce il proprio pezzetto, e dà per buono il resto.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Il controllo end-to-end costa, e per trent'anni non è sembrato
+              necessario</span
+            >
+          </h4>
+          <p>
+            L'articolo che ha dato il nome a tutto questo è
+            <em>End-to-End Arguments in System Design</em> (Saltzer, Reed e
+            Clark, 1984): una funzione può essere implementata correttamente
+            <strong>solo agli estremi</strong> della comunicazione: i controlli
+            intermedi sono ottimizzazioni, non garanzie. È esattamente il caso
+            dello storage. Il CRC del cavo SATA garantisce che quel pacchetto
+            sia arrivato integro su quel cavo, e non ha nulla da dire su
+            <em>dove</em> quel pacchetto sia finito una volta arrivato.
+          </p>
+          <p>
+            Perché allora ext4 non protegge i dati? Perché quando è stato
+            progettato — ext2 è del 1993 — un checksum su ogni blocco di dati
+            significava leggere e scrivere il doppio delle strutture, su
+            macchine dove la CPU era un bene scarso, per difendersi da un guasto
+            che i dischi dell'epoca segnalavano già da soli con un errore duro.
+            La corruzione <em>silenziosa</em> è diventata comune solo quando fra
+            il disco e il computer si sono infilati bridge USB, controller RAID
+            economici e cavi lunghi.
+          </p>
+        </aside>
+
+        <h2>Blocchi, settori e LBA: perché il danno ha una forma</h2>
+
+        <p>
+          Il disco non conosce i file. Conosce
+          <dfn>settori</dfn> numerati da zero all'ultimo, indirizzati per
+          numero: è l'<dfn>LBA</dfn>, <em>Logical Block Addressing</em>. Il
+          settore storico è da 512 byte, e i dischi moderni continuano a esporre
+          settori logici da 512 anche quando dentro lavorano a 4096, per
+          compatibilità.
+        </p>
+        <p>
+          Il filesystem lavora invece a <dfn>blocchi</dfn>, tipicamente da 4 KiB
+          su ext4 — la stessa dimensione della pagina di memoria, e non è un
+          caso: così una pagina della cache corrisponde esattamente a un blocco.
+          Il compito di ext4 è tenere, per ogni file, la mappa
+          <em>«il blocco 0 del file sta nel blocco 812 445 del volume»</em>. Su
+          ext4 questa mappa è un albero di <dfn>extent</dfn>: intervalli
+          contigui, «da qui, per 4000 blocchi», molto più compatti della vecchia
+          lista di puntatori di ext3.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Un errore in questa traduzione non produce byte «un po' sbagliati»:
+            produce
+            <strong>un pezzo di un altro file, intatto e allineato</strong>. Nel
+            caso reale, la libreria <code>libLLVM.so.20.1</code> aveva
+            esattamente 1,0 MiB diverso dall'originale, che iniziava a
+            <em>esattamente</em> 86,0 MiB dall'inizio del file. Gli altri 143 MB
+            erano perfetti byte per byte. E dentro quel MiB rovinato non c'era
+            rumore: c'erano istruzioni macchina x86-64 perfettamente formate,
+            cioè dati validi di qualcun altro atterrati sopra questo file.
+          </p>
+          <p>
+            Tre file danneggiati, tre volte lo stesso schema: una sola zona
+            contigua, lunghezza multipla esatta di mezzo MiB, inizio su un
+            confine tondo. Quella <em>forma</em> è una firma, e dice
+            <strong>chi</strong> è il colpevole meglio di qualunque log.
+          </p>
+        </div>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Che aspetto ha il danno, a seconda di dove nasce. La forma è
+              l'indizio più affidabile che hai.
+            </caption>
+            <thead>
+              <tr>
+                <th>Origine</th>
+                <th>Forma del danno</th>
+                <th>Chi se ne accorge</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Celle NAND che invecchiano</td>
+                <td>bit sparsi, casuali, isolati</td>
+                <td>l'ECC del firmware, che li corregge da solo</td>
+              </tr>
+              <tr>
+                <td>RAM difettosa</td>
+                <td>bit singoli, in posizioni senza logica</td>
+                <td>ECC solo sui server; su un portatile, nessuno</td>
+              </tr>
+              <tr>
+                <td>Cavo o connettore</td>
+                <td>pacchetto intero corrotto, rilevato</td>
+                <td>
+                  il CRC del trasporto: ritrasmette e il dato arriva giusto
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Scrittura fuori posto</strong></td>
+                <td>
+                  <strong
+                    >una zona contigua, allineata, con dati validi
+                    dentro</strong
+                  >
+                </td>
+                <td><strong>nessuno</strong></td>
+              </tr>
+              <tr>
+                <td>Download interrotto</td>
+                <td>file troncato, o coda di zeri</td>
+                <td>chi verifica la lunghezza o l'hash</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Perché ext4 può dire «pulito» mentre i file marciscono</h2>
+
+        <p>
+          Nel caso reale, <code>dumpe2fs -h /dev/sda2</code> rispondeva
+          <code>Filesystem state: clean</code> e non mostrava
+          <em>nessuna</em> riga <code>FS Error count</code> — che
+          <code>dumpe2fs</code> stampa soltanto se maggiore di zero. Traduzione:
+          in tutta la sua vita quel filesystem non aveva mai registrato un solo
+          errore. Nel frattempo tre file di sistema erano rovinati.
+        </p>
+        <p>
+          Non è una contraddizione, è la specifica. Ext4 con
+          <code>metadata_csum</code> attivo mette un checksum su superblocco,
+          descrittori di gruppo, bitmap, inode, blocchi di directory e alberi di
+          extent — <strong>tutto ciò che descrive i file</strong>. Non ne mette
+          uno solo sul <strong>contenuto</strong>. Quindi: nome giusto, permessi
+          giusti, dimensione giusta, mappa dei blocchi giusta, e dentro
+          spazzatura. Dal punto di vista di ext4 il file è perfetto, perché ext4
+          verifica ciò che sa verificare.
+        </p>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Il <dfn>journal</dfn> (<code>jbd2</code>) risolve un problema
+            diverso ancora, e vale la pena non confonderlo. Serve a garantire
+            che un'interruzione improvvisa non lasci le <em>strutture</em> del
+            filesystem a metà: si scrive prima l'intenzione nel journal, poi la
+            si applica. Il default di ext4 è <code>data=ordered</code>, che
+            <strong>non</strong> mette i dati nel journal: si limita a garantire
+            che i dati di un file siano scritti <em>prima</em> che i metadati
+            che li dichiarano. Impedisce di vedere i vecchi contenuti di qualcun
+            altro dentro un file appena esteso, ma non impedisce a un file di
+            essere scritto male. Con <code>data=journal</code> i dati passano
+            davvero dal journal — al prezzo di scrivere tutto due volte.
+          </p>
+        </aside>
+
+        <h3>Chi invece i dati li controlla</h3>
+
+        <p>
+          La corruzione silenziosa è un problema noto e risolto, solo non da
+          ext4. ZFS (2005) e Btrfs mettono un checksum su ogni blocco di dati e
+          lo verificano a ogni lettura: se non torna, il blocco è dichiarato
+          illeggibile invece che consegnato, e se esiste una copia ridondante
+          viene riparato al volo. Su Linux si può ottenere una protezione simile
+          senza cambiare filesystem, mettendo <code>dm-integrity</code> sotto
+          ext4, o si può fare la verifica a mano con strumenti che tengono un
+          database di hash.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># ext4 dice solo che le SUE strutture sono a posto</span>
+sudo dumpe2fs -h /dev/sda2 | grep -E <span class="s">'state|Error|Features'</span>
+<span class="c"># -> Filesystem state: clean       nessuna riga "FS Error count" = mai un errore</span>
+<span class="c"># -> Filesystem features: ... metadata_csum ...   (metadati sì, dati no)</span>
+
+<span class="c"># La verifica dei DATI, su Debian/Ubuntu, la fa il gestore di pacchetti:</span>
+<span class="c"># confronta ogni file installato con il checksum registrato da dpkg</span>
+sudo debsums -c
+<span class="c"># nessun output = tutti i file gestiti da apt corrispondono</span>
+
+<span class="c"># Su un file specifico: il criterio è RILEGGERE PIÙ VOLTE.</span>
+<span class="k">for</span> i <span class="k">in</span> 1 2 3 4 5; <span class="k">do</span> sha256sum /usr/lib/x86_64-linux-gnu/libLLVM.so.20.1; <span class="k">done</span>
+<span class="c"># hash sempre uguale ma sbagliato -> il danno è sul disco</span>
+<span class="c"># hash che cambia fra una lettura e l'altra -> è la lettura a fallire</span></code></pre>
+          <p class="didascalia">
+            L'ultima distinzione è il cuore di ogni diagnosi di questo tipo, e
+            si fa in dieci secondi. Un hash stabile e sbagliato è un file
+            rovinato; un hash instabile è un collegamento che sbaglia a leggere
+            — due guasti diversi, con due rimedi diversi.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«<code>fsck</code> non ha trovato niente, quindi i dati stanno
+              bene»</span
+            >
+          </h4>
+          <p>
+            <code>fsck.ext4</code> controlla la
+            <em>coerenza della contabilità</em>: che ogni blocco marcato come
+            occupato appartenga a qualcuno, che i conteggi dei link tornino, che
+            nessun blocco risulti in due file. È un revisore dei conti, non un
+            assaggiatore. Passare <code>fsck</code> significa «la struttura
+            regge», mai «i contenuti sono quelli che avevi scritto». Peggio:
+            eseguirlo su un filesystem <strong>montato</strong> in
+            lettura-scrittura può <em>causare</em> il danno che cercavi, perché
+            il kernel modifica sotto i piedi le strutture che
+            <code>fsck</code> sta riscrivendo.
+          </p>
+        </aside>
+
+        <h2>La page cache: perché un binario funziona una volta sola</h2>
+
+        <p>
+          Nel caso reale c'era un fatto che sembrava impossibile: il binario di
+          <code>gh</code>, appena copiato in <code>~/.local/bin</code>, aveva
+          risposto correttamente a <code>gh --version</code>
+          <strong>una volta sola</strong>, e da lì in poi solo segmentation
+          fault. Un file che funziona e poi smette, senza che nessuno lo tocchi,
+          non è un download andato male: è la firma di un altro guasto.
+        </p>
+        <p>
+          La spiegazione sta in uno degli strati più in alto della pila. Linux
+          non scrive su disco quando glielo chiedi: scrive nella
+          <dfn>page cache</dfn>, marca le pagine come <em>dirty</em>, e le manda
+          giù dopo, quando fa comodo (è la politica <em>write-back</em>). E
+          quando rileggi, se la pagina è ancora in cache,
+          <strong>non tocca il disco affatto</strong>.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 460 220"
+            width="460"
+            height="220"
+            role="img"
+            aria-label="Diagramma dei quattro tempi: copia in cache, primo avvio letto dalla RAM, scrittura sul disco andata storta, secondo avvio letto dal disco corrotto"
+          >
+            <g font-family="Inter, sans-serif" font-size="11.5" fill="#6B6862">
+              <text x="6" y="16">① copia</text>
+              <text x="122" y="16">② primo avvio</text>
+              <text x="248" y="16">③ flush sul disco</text>
+              <text x="372" y="16">④ avvio dopo</text>
+            </g>
+
+            <!-- RAM -->
+            <text
+              x="6"
+              y="52"
+              font-family="Inter, sans-serif"
+              font-size="11"
+              font-weight="600"
+              fill="#1B4D6B"
+            >
+              page cache (RAM)
+            </text>
+            <g stroke="#E2DFD8" stroke-width="1.5" fill="#E8F0F4">
+              <rect x="6" y="60" width="96" height="30" rx="3" />
+              <rect x="122" y="60" width="96" height="30" rx="3" />
+              <rect x="248" y="60" width="96" height="30" rx="3" />
+            </g>
+            <rect
+              x="372"
+              y="60"
+              width="82"
+              height="30"
+              rx="3"
+              fill="#FCFCFA"
+              stroke="#E2DFD8"
+              stroke-width="1.5"
+              stroke-dasharray="4 3"
+            />
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="10.5"
+              fill="#3E6B4A"
+              text-anchor="middle"
+            >
+              <text x="54" y="79">byte giusti</text>
+              <text x="170" y="79">byte giusti</text>
+              <text x="296" y="79">byte giusti</text>
+            </g>
+            <text
+              x="413"
+              y="79"
+              font-family="Inter, sans-serif"
+              font-size="10"
+              fill="#8A867E"
+              text-anchor="middle"
+            >
+              liberata
+            </text>
+
+            <!-- frecce di lettura -->
+            <g stroke="#3E6B4A" stroke-width="1.5" fill="none">
+              <path d="M 170 96 v 22" />
+            </g>
+            <path d="M 170 122 l -4 -7 h 8 z" fill="#3E6B4A" />
+            <text
+              x="176"
+              y="112"
+              font-family="Inter, sans-serif"
+              font-size="10"
+              fill="#3E6B4A"
+            >
+              legge dalla RAM → funziona
+            </text>
+
+            <!-- flush -->
+            <g stroke="#A8442A" stroke-width="1.5" fill="none">
+              <path d="M 296 96 v 44" />
+            </g>
+            <path d="M 296 144 l -4 -7 h 8 z" fill="#A8442A" />
+            <text
+              x="304"
+              y="122"
+              font-family="Inter, sans-serif"
+              font-size="10"
+              fill="#A8442A"
+            >
+              scrittura sbagliata
+            </text>
+
+            <!-- lettura finale -->
+            <g stroke="#A8442A" stroke-width="1.5" fill="none">
+              <path d="M 413 140 v -44" />
+            </g>
+            <path d="M 413 96 l -4 7 h 8 z" fill="#A8442A" />
+
+            <!-- disco -->
+            <text
+              x="6"
+              y="170"
+              font-family="Inter, sans-serif"
+              font-size="11"
+              font-weight="600"
+              fill="#1B4D6B"
+            >
+              SSD, attraverso il bridge USB
+            </text>
+            <rect
+              x="6"
+              y="178"
+              width="448"
+              height="30"
+              rx="3"
+              fill="#FAF0EC"
+              stroke="#E2DFD8"
+              stroke-width="1.5"
+            />
+            <text
+              x="230"
+              y="197"
+              font-family="JetBrains Mono, monospace"
+              font-size="10.5"
+              fill="#A8442A"
+              text-anchor="middle"
+            >
+              un MiB del file finisce nel posto sbagliato — nessuno protesta
+            </text>
+          </svg>
+          <figcaption>
+            Il primo avvio legge la copia buona che è ancora in RAM. Quando la
+            RAM viene liberata, l'avvio successivo va a prendere i byte dal
+            disco, e trova quello che il bridge ci ha davvero scritto.
+          </figcaption>
+        </figure>
+
+        <p>
+          Lo stesso meccanismo, girato al contrario, spiega un altro fatto
+          apparentemente magico: un file di <code>npm</code> che era pieno di
+          byte spuri e frammenti di testo cinese
+          <strong>si è riparato da solo dopo un riavvio</strong>. La data di
+          modifica era ferma a otto mesi prima: quel file non era mai stato
+          riscritto. Non era il disco a essere corrotto, era stata la
+          <em>lettura</em> ad andare storta — e la copia sbagliata era rimasta
+          parcheggiata nella page cache finché il riavvio non l'ha buttata via.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Come si toglie di mezzo la cache</span>
+          </h4>
+          <p>
+            Quando devi sapere se un file è davvero sul disco come credi, la
+            cache è il tuo nemico. Si svuota così:
+            <code
+              >sync &amp;&amp; echo 3 | sudo tee /proc/sys/vm/drop_caches</code
+            >. Il <code>sync</code> prima è obbligatorio: manda giù le pagine
+            dirty, perché <code>drop_caches</code> scarta solo ciò che è pulito
+            e <em>non</em> è un modo per annullare delle scritture. È
+            un'operazione innocua — al massimo il sistema rallenta per qualche
+            secondo mentre si riscalda di nuovo la cache.
+          </p>
+          <p>
+            E se ti stai chiedendo perché un programma serio chiama
+            <code>fsync()</code> dopo aver scritto: è esattamente per questo.
+            <code>write()</code> significa «l'ho detto al kernel»,
+            <code>fsync()</code> significa «il dispositivo dichiara di averlo
+            scritto». Fra i due c'è tutta la finestra in cui un guasto ti fa
+            perdere il lavoro senza un messaggio di errore.
+          </p>
+        </aside>
+
+        <h2>Leggere SMART senza farsi ingannare</h2>
+
+        <p>
+          Ogni disco tiene una contabilità interna della propria salute, esposta
+          come <dfn>SMART</dfn>. Si legge con <code>smartctl</code>, e la prima
+          cosa da sapere è che attraverso un bridge USB il comando va istruito
+          su come parlare: <code>smartctl -a -d sat /dev/sda</code>. Senza
+          <code>-d sat</code> il pacchetto SCSI non viene tradotto in un comando
+          ATA e il disco resta muto.
+        </p>
+        <p>
+          La seconda cosa da sapere è che
+          <strong>SMART misura tratte diverse</strong>, e confonderle porta ad
+          accusare il pezzo sbagliato. Ecco i numeri veri del caso reale:
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              Attributi SMART dell'SSD del caso reale, e che cosa ciascuno
+              misura davvero. Il disco è sano; il collegamento no.
+            </caption>
+            <thead>
+              <tr>
+                <th>Attributo</th>
+                <th class="num">Valore</th>
+                <th>Che cosa dice</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>5 · Reallocated_Sector_Ct</td>
+                <td class="num">0</td>
+                <td>nessun settore sostituito per difetto</td>
+              </tr>
+              <tr>
+                <td>187 · Uncorrectable_Error_Cnt</td>
+                <td class="num">0</td>
+                <td>l'ECC non ha mai dovuto arrendersi</td>
+              </tr>
+              <tr>
+                <td>177 · Wear_Leveling_Count</td>
+                <td class="num">7</td>
+                <td>cicli medi per cella: praticamente nuovo</td>
+              </tr>
+              <tr>
+                <td>241 · Total_LBAs_Written</td>
+                <td class="num">1,09 TB</td>
+                <td>su 150 TB di resistenza dichiarata: 0,73% consumato</td>
+              </tr>
+              <tr>
+                <td><strong>199 · CRC_Error_Count</strong></td>
+                <td class="num"><strong>123</strong></td>
+                <td>
+                  <strong
+                    >pacchetti arrivati corrotti sulla tratta bridge ↔
+                    SSD</strong
+                  >. Su un sistema sano vale 0
+                </td>
+              </tr>
+              <tr>
+                <td><strong>235 · POR_Recovery_Count</strong></td>
+                <td class="num"><strong>877</strong></td>
+                <td>
+                  <strong>su 1162 accensioni</strong>: il 75% degli spegnimenti
+                  è stato brusco, senza il comando di arresto
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Il punto cruciale è l'attributo 199. Un errore CRC è un errore
+          <strong>rilevato</strong>: il pacchetto viene scartato e ritrasmesso,
+          e il dato alla fine arriva corretto. Non è il danno che stiamo
+          cercando — il danno silenzioso è precisamente quello che il CRC
+          <em>non</em> vede, perché lì i byte erano formalmente integri e sono
+          semplicemente atterrati nel posto sbagliato. Ma 199 resta il
+          termometro più onesto della qualità fisica del collegamento, e vale la
+          pena guardarlo: nel caso reale, 48 GB letti non hanno prodotto nemmeno
+          un incremento, mentre ~300 MB scritti ne hanno prodotto uno. Un
+          collegamento che sbaglia in scrittura e non in lettura.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Un attributo assente non è un attributo a zero</span
+            >
+          </h4>
+          <p>
+            Sullo stesso SSD gli attributi 197
+            <code>Current_Pending_Sector</code> e 198
+            <code>Offline_Uncorrectable</code>
+            <strong>non compaiono affatto</strong>. Non valgono zero: non
+            esistono, perché sono concetti da disco meccanico — «settori che
+            aspettano di essere riletti prima di dichiararli morti». Su un SSD i
+            corrispettivi sono 179, 183 e 187. Cercare 197 su un SSD, non
+            trovarlo e concludere «perfetto, zero» è un modo elegante di non
+            aver letto niente.
+          </p>
+          <p>
+            Stessa famiglia di errori: la riga
+            <code>SMART Status not supported: Incomplete response</code> su un
+            disco USB è un limite del bridge, che non sa tradurre quella
+            particolare domanda. Non è un guasto, e chi la legge come tale perde
+            un pomeriggio.
+          </p>
+        </aside>
+
+        <h2>Il bridge e i suoi driver: lo strato che nessuno sorveglia</h2>
+
+        <p>
+          Un SSD SATA dentro un box USB non parla USB: parla SATA con un chip
+          traduttore, il <dfn>bridge</dfn>, che a sua volta parla USB con il
+          computer. Su Linux esistono due driver per fargli da interlocutore, ed
+          è una differenza che conta.
+        </p>
+
+        <div class="tabella">
+          <table>
+            <caption>
+              I due modi in cui Linux parla con un disco USB.
+            </caption>
+            <thead>
+              <tr>
+                <th></th>
+                <th><code>usb-storage</code> (BOT)</th>
+                <th><code>uas</code> (UASP)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Anno</td>
+                <td class="num">1998</td>
+                <td class="num">2010</td>
+              </tr>
+              <tr>
+                <td>Comandi in volo</td>
+                <td>uno per volta</td>
+                <td>molti in parallelo, con code</td>
+              </tr>
+              <tr>
+                <td>TRIM, NCQ</td>
+                <td>no</td>
+                <td>sì</td>
+              </tr>
+              <tr>
+                <td>Prestazioni</td>
+                <td>modeste</td>
+                <td>molto migliori su USB 3</td>
+              </tr>
+              <tr>
+                <td>Tolleranza ai bridge scadenti</td>
+                <td><strong>alta</strong></td>
+                <td><strong>bassa</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Il guaio è nell'ultima riga. UAS tiene più comandi in volo
+          contemporaneamente; se il bridge ha un firmware approssimativo — e
+          molti ce l'hanno — la gestione delle code, dei timeout e dei reset
+          diventa una zona in cui il chip fa cose non previste. Il kernel Linux
+          mantiene per questo una lista di <dfn>quirk</dfn>: dispositivi noti a
+          cui disattivare UAS d'ufficio, identificati per coppia
+          <em>vendor:product</em>. Nel caso reale il bridge era un JMicron
+          <code>152d:1561</code>, una sigla con una storia documentata di
+          corruzione dati.
+        </p>
+
+        <p>Ecco che aspetto ha il guasto nel journal del kernel:</p>
+
+        <div class="codice" data-lang="log">
+          <pre><code>Jul 26 19:49:18  sd 1:0:0:0: [sda] tag#1 uas_eh_abort_handler 0 uas-tag 2 <span class="evid">inflight: OUT</span>
+Jul 26 19:49:19  sd 1:0:0:0: [sda] tag#1 CDB: <span class="evid">Write(10)</span> 2a 00 03 1d 74 00 00 04 00 00
+Jul 26 19:49:19  scsi host1: uas_eh_device_reset_handler start
+Jul 26 19:49:19  usb 1-4: <span class="evid">reset high-speed USB device</span> number 3 using xhci_hcd</code></pre>
+          <p class="didascalia">
+            Si legge dall'alto: una scrittura (<code>Write(10)</code>) era in
+            volo (<code>inflight: OUT</code>), non ha risposto entro il timeout,
+            il kernel l'ha annullata e ha resettato il dispositivo
+            <em>mentre dei dati erano a metà strada</em>. Quei dati non sono
+            «persi» in modo pulito: possono essere finiti da qualche parte, e il
+            programma che scriveva non ha ricevuto alcun errore.
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Disattivare UAS per un solo dispositivo, e perché passare da
+              GRUB</span
+            >
+          </h4>
+          <p>
+            Il quirk si esprime come
+            <code>usb-storage.quirks=152d:1561:u</code>, dove la lettera
+            <code>u</code> significa «per questo dispositivo ignora UAS». Ci
+            sono due modi di consegnarlo al kernel: un file in
+            <code>/etc/modprobe.d/</code>, oppure la riga di comando del kernel
+            via GRUB.
+          </p>
+          <p>
+            Nel caso reale è stata scelta la seconda, per un motivo che vale la
+            pena rubare: <code>/etc/modprobe.d/</code> richiede di
+            <strong>rigenerare l'initramfs</strong>, cioè riscrivere un file da
+            un centinaio di MB, critico per l'avvio, su un collegamento che
+            sappiamo sbagliare le scritture. Un initramfs corrotto è una
+            macchina che non si avvia più. La via GRUB riscrive solo
+            <code>grub.cfg</code>: pochi KB.
+            <strong
+              >Fra due strade equivalenti, scegli quella che scrive di
+              meno.</strong
+            >
+          </p>
+          <div class="codice" data-lang="bash">
+            <pre><code><span class="c"># un drop-in autonomo: non modifica nessun file esistente,</span>
+<span class="c"># sopravvive agli aggiornamenti, e si annulla cancellandolo</span>
+<span class="k">echo</span> <span class="s">'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT usb-storage.quirks=152d:1561:u"'</span> \
+  | sudo tee /etc/default/grub.d/99-uas-quirk.cfg
+sudo update-grub
+
+<span class="c"># dopo il riavvio, la conferma arriva dal kernel:</span>
+<span class="c">#   usb 1-4: UAS is ignored for this device, using usb-storage instead</span>
+<span class="c">#   usb-storage 1-4:1.0: Quirks match for vid 152d pid 1561: 800000</span>
+journalctl -k -b | grep -iE <span class="s">'uas|quirk'</span></code></pre>
+          </div>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              ><code>journalctl -k</code> ti mostra solo il boot corrente</span
+            >
+          </h4>
+          <p>
+            L'opzione <code>-k</code> implica <code>-b</code>. Se cerchi errori
+            di I/O «che non ci sono più», stai guardando la finestra sbagliata:
+            i boot precedenti si raggiungono con <code>-b -1</code>,
+            <code>-b -2</code> e così via, e l'elenco completo con
+            <code>journalctl --list-boots</code>. Nel caso reale, contare gli
+            eventi sospetti su <em>tutti</em> gli 11 boot registrati è ciò che
+            ha dato la prova decisiva: l'unico boot con errori di I/O era
+            proprio il giorno in cui i file si erano corrotti. Guardando solo il
+            boot corrente, quella prova non esisteva.
+          </p>
+        </aside>
+
+        <h2>
+          Come una macchina accesa da un secondo trova un sistema operativo
+        </h2>
+
+        <p>
+          L'ultimo strato da capire sta prima di tutti gli altri: il momento in
+          cui non c'è ancora nessun kernel. Su una macchina moderna il firmware
+          è
+          <dfn>UEFI</dfn>, e la procedura è molto più leggibile del vecchio
+          BIOS.
+        </p>
+
+        <div class="pila">
+          <div class="strato">
+            <span class="nome">GPT</span>
+            <span class="che"
+              >i primi settori del disco contengono la tabella delle partizioni:
+              per ciascuna, tipo, inizio, fine, GUID. Con una copia di riserva
+              in fondo al disco</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">ESP</span>
+            <span class="che"
+              >una partizione FAT32 di poche centinaia di MB, marcata come
+              <em>EFI System Partition</em>: qui vivono i bootloader di
+              <strong>tutti</strong> i sistemi installati</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">NVRAM del firmware</span>
+            <span class="che"
+              >l'elenco ordinato delle voci di avvio (<code>efibootmgr</code> lo
+              legge e lo modifica): ognuna punta a un file
+              <code>.efi</code> dentro una ESP</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">GRUB</span>
+            <span class="che"
+              >il file <code>.efi</code> caricato: legge il proprio
+              <code>grub.cfg</code>, mostra il menu, carica kernel e
+              initramfs</span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">kernel + initramfs</span>
+            <span class="che"
+              >l'initramfs contiene i driver minimi per raggiungere la radice
+              vera; poi monta <code>/</code> e cede il controllo a
+              <code>systemd</code></span
+            >
+          </div>
+          <div class="strato">
+            <span class="nome">/etc/fstab</span>
+            <span class="che"
+              >dice quali filesystem montare e dove, identificandoli per
+              <strong>UUID</strong>, non per nome di dispositivo</span
+            >
+          </div>
+        </div>
+
+        <p>
+          Quell'ultimo punto merita una riga in più, perché è la fonte di metà
+          dei guai quando si sposta un sistema da un disco a un altro. Il nome
+          <code>/dev/sda</code> non è una proprietà del disco:
+          <strong
+            >è l'ordine in cui il kernel lo ha scoperto durante quel
+            boot</strong
+          >. Attacchi una chiavetta e il disco di ieri può chiamarsi in un altro
+          modo oggi. L'<dfn>UUID</dfn> invece è scritto dentro il filesystem, al
+          momento della formattazione, e viaggia con lui: per questo
+          <code>fstab</code> e GRUB lo usano al posto del nome.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># la mappa completa: nomi, dimensioni, filesystem, UUID, punti di mount</span>
+lsblk -f
+sudo parted /dev/nvme0n1 print free   <span class="c"># anche lo spazio NON allocato</span>
+
+<span class="c"># l'UUID di una partizione, da solo (è quello che serve nel fstab)</span>
+sudo blkid -s UUID -o value /dev/nvme0n1p6
+
+<span class="c"># che cosa vede il firmware all'accensione, e in che ordine</span>
+efibootmgr -v
+<span class="c"># Boot0001* ubuntu   HD(1,GPT,c4e8...)/File(\EFI\ubuntu\shimx64.efi)</span>
+<span class="c">#             ^ quale partizione        ^ quale file dentro la ESP</span></code></pre>
+          <p class="didascalia">
+            <code>efibootmgr -v</code> è la risposta alla domanda «perché
+            all'accensione parte Windows e non Ubuntu»: l'ordine è lì, ed è
+            modificabile senza reinstallare niente.
+          </p>
+        </div>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            La ESP è <strong>una sola per disco</strong>, ed è condivisa: se hai
+            Windows e Ubuntu sullo stesso disco, i due bootloader convivono in
+            due cartelle diverse della stessa partizione FAT32 (<code
+              >\EFI\Microsoft\</code
+            >
+            e <code>\EFI\ubuntu\</code>). È il motivo per cui installare Linux
+            accanto a Windows non richiede di creare nulla di nuovo lì dentro —
+            servono una ventina di MB liberi, e di solito ci sono. È anche il
+            motivo per cui la ESP è FAT32 e non qualcosa di più moderno: è
+            l'unico filesystem che <em>ogni</em> firmware UEFI sa leggere, per
+            specifica.
+          </p>
+        </aside>
+
+        <h2>Le trappole che restano</h2>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Confondere «il disco è sano» con «i dati sono sani»</span
+            >
+          </h4>
+          <p>
+            Sono affermazioni su oggetti diversi. SMART parla del
+            <em>supporto</em>: celle, settori, usura. Nel caso reale il supporto
+            era in condizioni eccellenti — 0,73% di usura, zero settori
+            riallocati, log errori interno vuoto — e i dati erano rovinati lo
+            stesso, perché il guasto stava in mezzo, nel trasporto. Un disco con
+            SMART impeccabile può consegnarti spazzatura tutto il giorno se
+            qualcosa fra lui e la CPU sbaglia; e viceversa, un disco con SMART
+            preoccupante può non aver ancora perso un byte.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Credere che l'assenza di sintomi sia una buona notizia</span
+            >
+          </h4>
+          <p>
+            La corruzione silenziosa è silenziosa <em>per costruzione</em>: un
+            file rovinato continua a essere consegnato come buono finché
+            qualcuno non prova a <strong>usarlo</strong>. Ecco perché i sintomi
+            arrivano in ordine sparso e sembrano scollegati — un binario che
+            crolla, un modulo nativo con «invalid ELF header», un file
+            JavaScript con dentro caratteri cinesi. Sono tre incidenti
+            indipendenti solo in apparenza: è lo stesso guasto che affiora dove
+            capita, quando capita. I file che nessuno apre da mesi possono
+            essere già rotti e non lo sai.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Fidarsi di uno strumento che dà un verdetto invece dei dati</span
+            >
+          </h4>
+          <p>
+            Durante la diagnosi reale, uno script confrontava due copie di un
+            file blocco per blocco e stampava un giudizio automatico basato
+            sulla
+            <em>percentuale</em> di blocchi diversi. Ha sbagliato 2 casi su 3:
+            su un file piccolo, un unico danno contiguo può essere il 16% del
+            totale, e la percentuale lo faceva sembrare una riscrittura
+            volontaria. Il criterio giusto non era il quanto, era
+            <strong>la forma</strong>: una sola zona contigua, allineata a
+            confini tondi. Guardare i numeri, ignorare il verdetto — vale per
+            gli script che scrivi tu e vale per quelli che ti scrive qualcun
+            altro.
+          </p>
+        </aside>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            L'espressione <em>bit rot</em> nasce come battuta fra programmatori:
+            il codice che «marcisce» stando fermo. Poi si è scoperto che la cosa
+            succede davvero, e non solo alle celle. Nel 2007 CERN pubblicò uno
+            studio diventato famoso: scrivendo e rileggendo dati su circa 3000
+            nodi per sei mesi trovarono migliaia di file silenziosamente
+            corrotti, la maggior parte dei quali non per colpa dei dischi ma di
+            controller RAID, firmware e memoria. Fu una delle prove che
+            convinsero il mondo dello storage che il controllo end-to-end non
+            era paranoia accademica — e una delle ragioni per cui ZFS e Btrfs
+            esistono nella forma in cui li conosciamo.
+          </p>
+        </aside>
+      </main>
+
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Fra <code>open()</code> e la NAND ci sono otto strati: ognuno
+            garantisce il proprio pezzo e si fida del resto.
+            <strong>Nessuno verifica il percorso da capo a fondo.</strong>
+          </li>
+          <li>
+            Ext4 mette checksum sui <em>metadati</em>, mai sul contenuto dei
+            file: può dichiararsi <code>clean</code> con i dati rovinati, e non
+            sta mentendo.
+          </li>
+          <li>
+            La <strong>forma</strong> del danno dice da dove viene: bit sparsi =
+            celle o RAM; una zona contigua e allineata con dentro dati validi =
+            qualcosa ha scritto nel posto sbagliato.
+          </li>
+          <li>
+            La page cache spiega i sintomi impossibili: un file può funzionare
+            una volta sola (leggeva dalla RAM) o ripararsi da solo dopo un
+            riavvio (era la lettura a essere andata storta, non il disco).
+          </li>
+          <li>
+            Rileggere lo stesso file cinque volte separa i due guasti: hash
+            stabile e sbagliato = danno sul disco; hash instabile = collegamento
+            che sbaglia a leggere.
+          </li>
+          <li>
+            SMART parla del supporto, non dei dati. Il CRC 199 conta gli errori
+            <em>rilevati</em> sulla tratta bridge ↔ disco: è un termometro del
+            collegamento, non del disco.
+          </li>
+          <li>
+            UAS è più veloce ma meno tollerante ai bridge scadenti; i
+            <em>quirk</em> del kernel esistono proprio per disattivarlo caso per
+            caso.
+          </li>
+          <li>
+            <code>/dev/sda</code> è l'ordine di scoperta di quel boot, non
+            un'identità. L'identità è l'UUID, ed è per questo che
+            <code>fstab</code> lo usa.
+          </li>
+        </ul>
+      </section>
+
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../6-mestiere/07-toccare-i-dischi-senza-farsi-male.html"
+              >Toccare i dischi senza farsi male — il metodo: diagnosticare
+              senza rompere, backup verificati, procedure reversibili e la
+              clonazione di un sistema, fase per fase</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Come mente un profiler — un'altra pila di strati, misurata invece
+              che smontata</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
