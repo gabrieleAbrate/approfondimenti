@@ -422,10 +422,10 @@ figcaption::before {
   color: var(--testo);
 }
 
-table {
+.tabella {
   counter-increment: tabella;
 }
-caption::before {
+.tabella .didascalia::before {
   content: "Tabella " counter(tabella) " — ";
   font-weight: 600;
   color: var(--testo);
@@ -600,7 +600,12 @@ dt > code,
   background: var(--fondo-2);
   border: 1px solid var(--filo);
   border-radius: 3px;
-  white-space: nowrap;
+  /* Va a capo agli spazi, e dentro la parola solo se da sola non ci sta:
+     su schermo stretto una stringa lunga non sfonda più la pagina.
+     `clone` richiude bordo e padding su entrambi i frammenti. */
+  overflow-wrap: break-word;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .codice {
@@ -612,7 +617,8 @@ dt > code,
   margin: 0;
   padding: var(--s3);
   overflow-x: auto; /* scorre dentro il contenitore, mai la pagina */
-  background: var(--fondo-2);
+  overscroll-behavior-x: contain;
+  --fondo-scorrevole: var(--fondo-2);
   border: 1px solid var(--filo);
   border-radius: 5px;
   line-height: 1.6;
@@ -710,26 +716,66 @@ figcaption {
   border-radius: 5px;
 }
 
+/* La didascalia sta fuori dall'area scorrevole: è prosa, non dato. Dentro
+   scorrerebbe via col dato e — peggio — si impaginerebbe sulla larghezza
+   della tabella invece che su quella dello schermo. */
 .tabella {
   margin: var(--s5) 0;
+}
+
+.tabella .didascalia {
+  max-width: var(--misura);
+  margin: 0 0 var(--s2);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--testo-tenue);
+  text-wrap: pretty;
+}
+
+.tabella .scorre {
   overflow-x: auto;
+  /* Su iOS lo strascico a fine corsa innesca il gesto «torna indietro»:
+     `contain` lo ferma dentro la tabella. */
+  overscroll-behavior-x: contain;
+  --fondo-scorrevole: var(--fondo);
+}
+
+/* Invito allo scorrimento: due ombre ai lati, visibili solo dove resta
+   contenuto fuori campo. Il trucco è `background-attachment`: i veli che
+   coprono l'ombra scorrono col contenuto (`local`), l'ombra resta ferma
+   (`scroll`), quindi a fine corsa il velo la nasconde. Nessun JavaScript. */
+.tabella .scorre,
+.codice pre {
+  background-image:
+    linear-gradient(to right, var(--fondo-scorrevole), transparent),
+    linear-gradient(to left, var(--fondo-scorrevole), transparent),
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.13), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.13), transparent);
+  background-position:
+    left center,
+    right center,
+    left center,
+    right center;
+  background-repeat: no-repeat;
+  background-size:
+    36px 100%,
+    36px 100%,
+    12px 100%,
+    12px 100%;
+  background-attachment: local, local, scroll, scroll;
+  background-color: var(--fondo-scorrevole);
 }
 
 table {
+  /* Resta `100%`: la larghezza minima delle celle (sezione 11) è ciò che
+     su schermo stretto fa scattare lo scorrimento invece della compressione.
+     `max-content` qui allargherebbe anche le tabelle di prosa su desktop. */
   width: 100%;
   border-collapse: collapse;
   font-family: var(--sans);
   font-size: 15.5px;
   line-height: 1.5;
-}
-
-caption {
-  margin-bottom: var(--s2);
-  font-size: 14px;
-  color: var(--testo-tenue);
-  text-align: left;
-  caption-side: top;
-  text-wrap: pretty;
 }
 
 th {
@@ -745,6 +791,26 @@ td {
   padding: var(--s1) var(--s2);
   border-bottom: 1px solid var(--filo);
   vertical-align: top;
+}
+
+/* Un token lungo (un path, un identificatore) va a capo invece di allargare
+   l'intera colonna. */
+th,
+td {
+  overflow-wrap: break-word;
+}
+
+/* Opzionale: prima colonna appiccicata, per le tabelle in cui è l'etichetta
+   della riga e scorrendo a destra si perderebbe il riferimento. */
+.tabella--etichette th:first-child,
+.tabella--etichette td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--fondo);
+  box-shadow: 1px 0 0 var(--filo);
+}
+.tabella--etichette thead th:first-child {
+  background: var(--fondo-2);
 }
 
 /* Niente bordi verticali: sono rumore. I numeri a destra, incolonnati. */
@@ -895,6 +961,24 @@ blockquote cite {
   .schema {
     padding: var(--s2);
   }
+
+  /* Celle più compatte: molte tabelle entrano senza dover scorrere. */
+  table {
+    font-size: 14.5px;
+  }
+  th,
+  td {
+    padding: var(--s1) 10px;
+    /* La colonna non scende sotto questa misura: quando la somma supera lo
+       schermo la tabella scorre, invece di spremere le celle in una parola
+       per riga. Le colonne che restano strette non ne pagano il prezzo:
+       una tabella a due colonne continua a entrare senza scorrimento. */
+    min-width: 8rem;
+  }
+  th.num,
+  td.num {
+    min-width: 4.5rem;
+  }
   .confronto {
     grid-template-columns: 1fr;
     gap: var(--s2);
@@ -951,6 +1035,20 @@ blockquote cite {
   table,
   .box {
     break-inside: avoid;
+  }
+  /* Su carta non si scorre: la tabella torna alla larghezza della pagina
+     e il contenitore non deve tagliarla. */
+  .tabella .scorre {
+    overflow: visible;
+    background: none;
+  }
+  table {
+    width: 100%;
+  }
+  .tabella--etichette th:first-child,
+  .tabella--etichette td:first-child {
+    position: static;
+    box-shadow: none;
   }
   h2,
   h3 {

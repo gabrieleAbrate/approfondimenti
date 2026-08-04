@@ -469,52 +469,54 @@
           </p>
         </aside>
 
-        <div class="tabella">
-          <table>
-            <caption>
-              Le librerie principali per ecosistema e la strategia di riduzione
-              adottata. La colonna che conta, nella scelta, è l'ultima.
-            </caption>
-            <thead>
-              <tr>
-                <th>Ecosistema</th>
-                <th>Libreria</th>
-                <th>Shrinking</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Python</td>
-                <td>Hypothesis</td>
-                <td>Integrato, sulla sequenza di scelte</td>
-              </tr>
-              <tr>
-                <td>JavaScript / TypeScript</td>
-                <td>fast-check</td>
-                <td>Integrato, l'arbitrary porta con sé le riduzioni</td>
-              </tr>
-              <tr>
-                <td>Java / JVM</td>
-                <td>jqwik</td>
-                <td>Integrato</td>
-              </tr>
-              <tr>
-                <td>Rust</td>
-                <td>proptest</td>
-                <td>Integrato (albero dei valori)</td>
-              </tr>
-              <tr>
-                <td>Rust</td>
-                <td>quickcheck</td>
-                <td>Separato, per tipo</td>
-              </tr>
-              <tr>
-                <td>Haskell</td>
-                <td>QuickCheck</td>
-                <td>Separato, per tipo (l'originale del 1999)</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Le librerie principali per ecosistema e la strategia di riduzione
+            adottata. La colonna che conta, nella scelta, è l'ultima.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ecosistema</th>
+                  <th>Libreria</th>
+                  <th>Shrinking</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Python</td>
+                  <td>Hypothesis</td>
+                  <td>Integrato, sulla sequenza di scelte</td>
+                </tr>
+                <tr>
+                  <td>JavaScript / TypeScript</td>
+                  <td>fast-check</td>
+                  <td>Integrato, l'arbitrary porta con sé le riduzioni</td>
+                </tr>
+                <tr>
+                  <td>Java / JVM</td>
+                  <td>jqwik</td>
+                  <td>Integrato</td>
+                </tr>
+                <tr>
+                  <td>Rust</td>
+                  <td>proptest</td>
+                  <td>Integrato (albero dei valori)</td>
+                </tr>
+                <tr>
+                  <td>Rust</td>
+                  <td>quickcheck</td>
+                  <td>Separato, per tipo</td>
+                </tr>
+                <tr>
+                  <td>Haskell</td>
+                  <td>QuickCheck</td>
+                  <td>Separato, per tipo (l'originale del 1999)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <h2>Generare non è sorteggiare: la distribuzione decide cosa trovi</h2>
@@ -729,52 +731,54 @@ date_valide = st.<span class="f">tuples</span>(st.<span class="f">integers</span
         </p>
 
         <div class="tabella">
-          <table class="traccia">
-            <caption>
-              La sequenza minima che smaschera l'errore. Le prime tre mosse non
-              rivelano nulla; è la lettura al passo 4 a fare la differenza, e il
-              suo effetto si vede solo due mosse dopo.
-            </caption>
-            <thead>
-              <tr>
-                <th>Mossa</th>
-                <th>Modello (dal meno fresco)</th>
-                <th>Cache difettosa</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>scrivi(1)</td>
-                <td>[1]</td>
-                <td>[1]</td>
-              </tr>
-              <tr>
-                <td>scrivi(2)</td>
-                <td>[1, 2]</td>
-                <td>[1, 2]</td>
-              </tr>
-              <tr>
-                <td>scrivi(3)</td>
-                <td>[1, 2, 3]</td>
-                <td>[1, 2, 3]</td>
-              </tr>
-              <tr>
-                <td>leggi(1)</td>
-                <td>[2, 3, 1]</td>
-                <td>[1, 2, 3]</td>
-              </tr>
-              <tr>
-                <td>scrivi(4)</td>
-                <td>[3, 1, 4]</td>
-                <td>[2, 3, 4]</td>
-              </tr>
-              <tr class="rotta">
-                <td>leggi(1)</td>
-                <td>presente</td>
-                <td>assente → fallimento</td>
-              </tr>
-            </tbody>
-          </table>
+          <p class="didascalia">
+            La sequenza minima che smaschera l'errore. Le prime tre mosse non
+            rivelano nulla; è la lettura al passo 4 a fare la differenza, e il
+            suo effetto si vede solo due mosse dopo.
+          </p>
+          <div class="scorre">
+            <table class="traccia">
+              <thead>
+                <tr>
+                  <th>Mossa</th>
+                  <th>Modello (dal meno fresco)</th>
+                  <th>Cache difettosa</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>scrivi(1)</td>
+                  <td>[1]</td>
+                  <td>[1]</td>
+                </tr>
+                <tr>
+                  <td>scrivi(2)</td>
+                  <td>[1, 2]</td>
+                  <td>[1, 2]</td>
+                </tr>
+                <tr>
+                  <td>scrivi(3)</td>
+                  <td>[1, 2, 3]</td>
+                  <td>[1, 2, 3]</td>
+                </tr>
+                <tr>
+                  <td>leggi(1)</td>
+                  <td>[2, 3, 1]</td>
+                  <td>[1, 2, 3]</td>
+                </tr>
+                <tr>
+                  <td>scrivi(4)</td>
+                  <td>[3, 1, 4]</td>
+                  <td>[2, 3, 4]</td>
+                </tr>
+                <tr class="rotta">
+                  <td>leggi(1)</td>
+                  <td>presente</td>
+                  <td>assente → fallimento</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>

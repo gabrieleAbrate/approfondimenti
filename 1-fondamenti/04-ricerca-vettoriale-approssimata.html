@@ -532,58 +532,56 @@
         </ul>
 
         <div class="tabella">
-          <table>
-            <caption>
-              Effetto di
-              <code>ef_search</code>
-              su un indice HNSW con
-              <em>M</em>
-              = 16, un milione di vettori a 768 dimensioni, un core. Ordini di
-              grandezza indicativi: i valori esatti dipendono dal dataset, ma la
-              <em>forma</em>
-              della curva è sempre questa.
-            </caption>
-            <thead>
-              <tr>
-                <th><code>ef_search</code></th>
-                <th class="num">Distanze calcolate</th>
-                <th class="num">Recall@10</th>
-                <th class="num">Latenza</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>10</td>
-                <td class="num">~ 120</td>
-                <td class="num">0,72</td>
-                <td class="num">0,25 ms</td>
-              </tr>
-              <tr>
-                <td>40 <em>(default pgvector)</em></td>
-                <td class="num">~ 450</td>
-                <td class="num">0,95</td>
-                <td class="num">0,6 ms</td>
-              </tr>
-              <tr>
-                <td>100</td>
-                <td class="num">~ 1 000</td>
-                <td class="num">0,985</td>
-                <td class="num">1,3 ms</td>
-              </tr>
-              <tr>
-                <td>400</td>
-                <td class="num">~ 3 800</td>
-                <td class="num">0,998</td>
-                <td class="num">4,5 ms</td>
-              </tr>
-              <tr>
-                <td><em>scansione esatta</em></td>
-                <td class="num">1 000 000</td>
-                <td class="num">1,000</td>
-                <td class="num">~ 300 ms</td>
-              </tr>
-            </tbody>
-          </table>
+          <p class="didascalia">
+            Effetto di <code>ef_search</code> su un indice HNSW con <em>M</em> =
+            16, un milione di vettori a 768 dimensioni, un core. Ordini di
+            grandezza indicativi: i valori esatti dipendono dal dataset, ma la
+            <em>forma</em> della curva è sempre questa.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th><code>ef_search</code></th>
+                  <th class="num">Distanze calcolate</th>
+                  <th class="num">Recall@10</th>
+                  <th class="num">Latenza</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>10</td>
+                  <td class="num">~ 120</td>
+                  <td class="num">0,72</td>
+                  <td class="num">0,25 ms</td>
+                </tr>
+                <tr>
+                  <td>40 <em>(default pgvector)</em></td>
+                  <td class="num">~ 450</td>
+                  <td class="num">0,95</td>
+                  <td class="num">0,6 ms</td>
+                </tr>
+                <tr>
+                  <td>100</td>
+                  <td class="num">~ 1 000</td>
+                  <td class="num">0,985</td>
+                  <td class="num">1,3 ms</td>
+                </tr>
+                <tr>
+                  <td>400</td>
+                  <td class="num">~ 3 800</td>
+                  <td class="num">0,998</td>
+                  <td class="num">4,5 ms</td>
+                </tr>
+                <tr>
+                  <td><em>scansione esatta</em></td>
+                  <td class="num">1 000 000</td>
+                  <td class="num">1,000</td>
+                  <td class="num">~ 300 ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>
@@ -644,63 +642,63 @@
           a misurarli con precisione.
         </p>
 
-        <div class="tabella">
-          <table>
-            <caption>
-              Compressione di un vettore a 768 dimensioni e recall risultante.
-              Il
-              <em>rescoring</em>
-              consiste nel prendere i primi 4<em>k</em>
-              candidati con la versione compressa e riordinarli leggendo i
-              vettori pieni solo per quelli.
-            </caption>
-            <thead>
-              <tr>
-                <th>Rappresentazione</th>
-                <th class="num">Byte</th>
-                <th class="num">Fattore</th>
-                <th class="num">Recall</th>
-                <th class="num">Con rescoring</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>float32</code></td>
-                <td class="num">3 072</td>
-                <td class="num">1×</td>
-                <td class="num">—</td>
-                <td class="num">—</td>
-              </tr>
-              <tr>
-                <td><code>float16</code> (halfvec)</td>
-                <td class="num">1 536</td>
-                <td class="num">2×</td>
-                <td class="num">~ 1,00</td>
-                <td class="num">—</td>
-              </tr>
-              <tr>
-                <td>scalare a 8 bit</td>
-                <td class="num">768</td>
-                <td class="num">4×</td>
-                <td class="num">0,99</td>
-                <td class="num">1,00</td>
-              </tr>
-              <tr>
-                <td>product quantization</td>
-                <td class="num">192</td>
-                <td class="num">16×</td>
-                <td class="num">0,85</td>
-                <td class="num">0,98</td>
-              </tr>
-              <tr>
-                <td>binaria (1 bit per dimensione)</td>
-                <td class="num">96</td>
-                <td class="num">32×</td>
-                <td class="num">0,65</td>
-                <td class="num">0,96</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Compressione di un vettore a 768 dimensioni e recall risultante. Il
+            <em>rescoring</em> consiste nel prendere i primi 4<em>k</em>
+            candidati con la versione compressa e riordinarli leggendo i vettori
+            pieni solo per quelli.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rappresentazione</th>
+                  <th class="num">Byte</th>
+                  <th class="num">Fattore</th>
+                  <th class="num">Recall</th>
+                  <th class="num">Con rescoring</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>float32</code></td>
+                  <td class="num">3 072</td>
+                  <td class="num">1×</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                </tr>
+                <tr>
+                  <td><code>float16</code> (halfvec)</td>
+                  <td class="num">1 536</td>
+                  <td class="num">2×</td>
+                  <td class="num">~ 1,00</td>
+                  <td class="num">—</td>
+                </tr>
+                <tr>
+                  <td>scalare a 8 bit</td>
+                  <td class="num">768</td>
+                  <td class="num">4×</td>
+                  <td class="num">0,99</td>
+                  <td class="num">1,00</td>
+                </tr>
+                <tr>
+                  <td>product quantization</td>
+                  <td class="num">192</td>
+                  <td class="num">16×</td>
+                  <td class="num">0,85</td>
+                  <td class="num">0,98</td>
+                </tr>
+                <tr>
+                  <td>binaria (1 bit per dimensione)</td>
+                  <td class="num">96</td>
+                  <td class="num">32×</td>
+                  <td class="num">0,65</td>
+                  <td class="num">0,96</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>

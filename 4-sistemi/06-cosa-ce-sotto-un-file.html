@@ -318,53 +318,55 @@
         </div>
 
         <div class="tabella">
-          <table>
-            <caption>
-              Che aspetto ha il danno, a seconda di dove nasce. La forma è
-              l'indizio più affidabile che hai.
-            </caption>
-            <thead>
-              <tr>
-                <th>Origine</th>
-                <th>Forma del danno</th>
-                <th>Chi se ne accorge</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Celle NAND che invecchiano</td>
-                <td>bit sparsi, casuali, isolati</td>
-                <td>l'ECC del firmware, che li corregge da solo</td>
-              </tr>
-              <tr>
-                <td>RAM difettosa</td>
-                <td>bit singoli, in posizioni senza logica</td>
-                <td>ECC solo sui server; su un portatile, nessuno</td>
-              </tr>
-              <tr>
-                <td>Cavo o connettore</td>
-                <td>pacchetto intero corrotto, rilevato</td>
-                <td>
-                  il CRC del trasporto: ritrasmette e il dato arriva giusto
-                </td>
-              </tr>
-              <tr>
-                <td><strong>Scrittura fuori posto</strong></td>
-                <td>
-                  <strong
-                    >una zona contigua, allineata, con dati validi
-                    dentro</strong
-                  >
-                </td>
-                <td><strong>nessuno</strong></td>
-              </tr>
-              <tr>
-                <td>Download interrotto</td>
-                <td>file troncato, o coda di zeri</td>
-                <td>chi verifica la lunghezza o l'hash</td>
-              </tr>
-            </tbody>
-          </table>
+          <p class="didascalia">
+            Che aspetto ha il danno, a seconda di dove nasce. La forma è
+            l'indizio più affidabile che hai.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Origine</th>
+                  <th>Forma del danno</th>
+                  <th>Chi se ne accorge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Celle NAND che invecchiano</td>
+                  <td>bit sparsi, casuali, isolati</td>
+                  <td>l'ECC del firmware, che li corregge da solo</td>
+                </tr>
+                <tr>
+                  <td>RAM difettosa</td>
+                  <td>bit singoli, in posizioni senza logica</td>
+                  <td>ECC solo sui server; su un portatile, nessuno</td>
+                </tr>
+                <tr>
+                  <td>Cavo o connettore</td>
+                  <td>pacchetto intero corrotto, rilevato</td>
+                  <td>
+                    il CRC del trasporto: ritrasmette e il dato arriva giusto
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>Scrittura fuori posto</strong></td>
+                  <td>
+                    <strong
+                      >una zona contigua, allineata, con dati validi
+                      dentro</strong
+                    >
+                  </td>
+                  <td><strong>nessuno</strong></td>
+                </tr>
+                <tr>
+                  <td>Download interrotto</td>
+                  <td>file troncato, o coda di zeri</td>
+                  <td>chi verifica la lunghezza o l'hash</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <h2>Perché ext4 può dire «pulito» mentre i file marciscono</h2>
@@ -673,60 +675,62 @@ sudo debsums -c
           accusare il pezzo sbagliato. Ecco i numeri veri del caso reale:
         </p>
 
-        <div class="tabella">
-          <table>
-            <caption>
-              Attributi SMART dell'SSD del caso reale, e che cosa ciascuno
-              misura davvero. Il disco è sano; il collegamento no.
-            </caption>
-            <thead>
-              <tr>
-                <th>Attributo</th>
-                <th class="num">Valore</th>
-                <th>Che cosa dice</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>5 · Reallocated_Sector_Ct</td>
-                <td class="num">0</td>
-                <td>nessun settore sostituito per difetto</td>
-              </tr>
-              <tr>
-                <td>187 · Uncorrectable_Error_Cnt</td>
-                <td class="num">0</td>
-                <td>l'ECC non ha mai dovuto arrendersi</td>
-              </tr>
-              <tr>
-                <td>177 · Wear_Leveling_Count</td>
-                <td class="num">7</td>
-                <td>cicli medi per cella: praticamente nuovo</td>
-              </tr>
-              <tr>
-                <td>241 · Total_LBAs_Written</td>
-                <td class="num">1,09 TB</td>
-                <td>su 150 TB di resistenza dichiarata: 0,73% consumato</td>
-              </tr>
-              <tr>
-                <td><strong>199 · CRC_Error_Count</strong></td>
-                <td class="num"><strong>123</strong></td>
-                <td>
-                  <strong
-                    >pacchetti arrivati corrotti sulla tratta bridge ↔
-                    SSD</strong
-                  >. Su un sistema sano vale 0
-                </td>
-              </tr>
-              <tr>
-                <td><strong>235 · POR_Recovery_Count</strong></td>
-                <td class="num"><strong>877</strong></td>
-                <td>
-                  <strong>su 1162 accensioni</strong>: il 75% degli spegnimenti
-                  è stato brusco, senza il comando di arresto
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Attributi SMART dell'SSD del caso reale, e che cosa ciascuno misura
+            davvero. Il disco è sano; il collegamento no.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Attributo</th>
+                  <th class="num">Valore</th>
+                  <th>Che cosa dice</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>5 · Reallocated_Sector_Ct</td>
+                  <td class="num">0</td>
+                  <td>nessun settore sostituito per difetto</td>
+                </tr>
+                <tr>
+                  <td>187 · Uncorrectable_Error_Cnt</td>
+                  <td class="num">0</td>
+                  <td>l'ECC non ha mai dovuto arrendersi</td>
+                </tr>
+                <tr>
+                  <td>177 · Wear_Leveling_Count</td>
+                  <td class="num">7</td>
+                  <td>cicli medi per cella: praticamente nuovo</td>
+                </tr>
+                <tr>
+                  <td>241 · Total_LBAs_Written</td>
+                  <td class="num">1,09 TB</td>
+                  <td>su 150 TB di resistenza dichiarata: 0,73% consumato</td>
+                </tr>
+                <tr>
+                  <td><strong>199 · CRC_Error_Count</strong></td>
+                  <td class="num"><strong>123</strong></td>
+                  <td>
+                    <strong
+                      >pacchetti arrivati corrotti sulla tratta bridge ↔
+                      SSD</strong
+                    >. Su un sistema sano vale 0
+                  </td>
+                </tr>
+                <tr>
+                  <td><strong>235 · POR_Recovery_Count</strong></td>
+                  <td class="num"><strong>877</strong></td>
+                  <td>
+                    <strong>su 1162 accensioni</strong>: il 75% degli
+                    spegnimenti è stato brusco, senza il comando di arresto
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>
@@ -778,46 +782,48 @@ sudo debsums -c
           è una differenza che conta.
         </p>
 
-        <div class="tabella">
-          <table>
-            <caption>
-              I due modi in cui Linux parla con un disco USB.
-            </caption>
-            <thead>
-              <tr>
-                <th></th>
-                <th><code>usb-storage</code> (BOT)</th>
-                <th><code>uas</code> (UASP)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Anno</td>
-                <td class="num">1998</td>
-                <td class="num">2010</td>
-              </tr>
-              <tr>
-                <td>Comandi in volo</td>
-                <td>uno per volta</td>
-                <td>molti in parallelo, con code</td>
-              </tr>
-              <tr>
-                <td>TRIM, NCQ</td>
-                <td>no</td>
-                <td>sì</td>
-              </tr>
-              <tr>
-                <td>Prestazioni</td>
-                <td>modeste</td>
-                <td>molto migliori su USB 3</td>
-              </tr>
-              <tr>
-                <td>Tolleranza ai bridge scadenti</td>
-                <td><strong>alta</strong></td>
-                <td><strong>bassa</strong></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            I due modi in cui Linux parla con un disco USB.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th><code>usb-storage</code> (BOT)</th>
+                  <th><code>uas</code> (UASP)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Anno</td>
+                  <td class="num">1998</td>
+                  <td class="num">2010</td>
+                </tr>
+                <tr>
+                  <td>Comandi in volo</td>
+                  <td>uno per volta</td>
+                  <td>molti in parallelo, con code</td>
+                </tr>
+                <tr>
+                  <td>TRIM, NCQ</td>
+                  <td>no</td>
+                  <td>sì</td>
+                </tr>
+                <tr>
+                  <td>Prestazioni</td>
+                  <td>modeste</td>
+                  <td>molto migliori su USB 3</td>
+                </tr>
+                <tr>
+                  <td>Tolleranza ai bridge scadenti</td>
+                  <td><strong>alta</strong></td>
+                  <td><strong>bassa</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>

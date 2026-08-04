@@ -401,61 +401,66 @@ sudo debsums -c              <span class="c"># tutti i file gestiti da apt (~280
         </p>
 
         <div class="tabella">
-          <table>
-            <caption>
-              I modi tipici in cui un backup si rovina in silenzio, e come li
-              scopri prima che sia tardi.
-            </caption>
-            <thead>
-              <tr>
-                <th>Cosa succede</th>
-                <th>Perché non te ne accorgi</th>
-                <th>Come lo scopri</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Byte alterati durante la copia</td>
-                <td>nessuno rilegge: il filesystem non ha checksum sui dati</td>
-                <td><code>diff -r</code> fra origine e copia</td>
-              </tr>
-              <tr>
-                <td>Link simbolici copiati come file (o persi)</td>
-                <td>
-                  NTFS e FAT non li supportano; il conteggio dei file torna lo
-                  stesso
-                </td>
-                <td>
-                  <code>find . -type l</code> sull'origine, prima di copiare
-                </td>
-              </tr>
-              <tr>
-                <td>Nomi rifiutati dalla destinazione</td>
-                <td>
-                  NTFS vieta <code>: * ? " &lt; &gt; |</code> e i nomi tipo
-                  <code>aux</code>, <code>con</code>
-                </td>
-                <td>
-                  <code>find . -name '*[:*?"&lt;&gt;|]*'</code> prima di copiare
-                </td>
-              </tr>
-              <tr>
-                <td>Permessi e proprietari persi</td>
-                <td>
-                  su NTFS non esistono: il file c'è, ma non è ripristinabile
-                </td>
-                <td>usa un archivio <code>tar</code> se devi conservarli</td>
-              </tr>
-              <tr>
-                <td>Copia troncata a metà</td>
-                <td>
-                  <code>cp</code> senza <code>sync</code>: i dati sono ancora in
-                  RAM quando stacchi il disco
-                </td>
-                <td><code>sync</code>, e poi rileggi</td>
-              </tr>
-            </tbody>
-          </table>
+          <p class="didascalia">
+            I modi tipici in cui un backup si rovina in silenzio, e come li
+            scopri prima che sia tardi.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cosa succede</th>
+                  <th>Perché non te ne accorgi</th>
+                  <th>Come lo scopri</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Byte alterati durante la copia</td>
+                  <td>
+                    nessuno rilegge: il filesystem non ha checksum sui dati
+                  </td>
+                  <td><code>diff -r</code> fra origine e copia</td>
+                </tr>
+                <tr>
+                  <td>Link simbolici copiati come file (o persi)</td>
+                  <td>
+                    NTFS e FAT non li supportano; il conteggio dei file torna lo
+                    stesso
+                  </td>
+                  <td>
+                    <code>find . -type l</code> sull'origine, prima di copiare
+                  </td>
+                </tr>
+                <tr>
+                  <td>Nomi rifiutati dalla destinazione</td>
+                  <td>
+                    NTFS vieta <code>: * ? " &lt; &gt; |</code> e i nomi tipo
+                    <code>aux</code>, <code>con</code>
+                  </td>
+                  <td>
+                    <code>find . -name '*[:*?"&lt;&gt;|]*'</code> prima di
+                    copiare
+                  </td>
+                </tr>
+                <tr>
+                  <td>Permessi e proprietari persi</td>
+                  <td>
+                    su NTFS non esistono: il file c'è, ma non è ripristinabile
+                  </td>
+                  <td>usa un archivio <code>tar</code> se devi conservarli</td>
+                </tr>
+                <tr>
+                  <td>Copia troncata a metà</td>
+                  <td>
+                    <code>cp</code> senza <code>sync</code>: i dati sono ancora
+                    in RAM quando stacchi il disco
+                  </td>
+                  <td><code>sync</code>, e poi rileggi</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="codice" data-lang="bash">
@@ -725,79 +730,83 @@ sudo umount /mnt/dati</code></pre>
         </p>
 
         <div class="tabella">
-          <table>
-            <caption>
-              La procedura di migrazione, con la colonna che conta davvero:
-              l'ultima.
-            </caption>
-            <thead>
-              <tr>
-                <th>Fase</th>
-                <th>Cosa</th>
-                <th>Rischio</th>
-                <th>Come torno indietro</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="num">0</td>
-                <td>Backup dei dati insostituibili, verificato</td>
-                <td><span class="rischio verde"></span> sicuro</td>
-                <td>—</td>
-              </tr>
-              <tr>
-                <td class="num">1</td>
-                <td>
-                  Da Windows: <code>powercfg /h off</code>, rimpicciolire
-                  <code>C:</code>
-                </td>
-                <td><span class="rischio rosso"></span> delicato</td>
-                <td>lo spazio si può restituire a Windows</td>
-              </tr>
-              <tr>
-                <td class="num">2</td>
-                <td>Creare la partizione ext4 nello spazio libero</td>
-                <td><span class="rischio giallo"></span> attenzione</td>
-                <td>si cancella la partizione nuova</td>
-              </tr>
-              <tr>
-                <td class="num">3</td>
-                <td>Copiare il sistema con <code>rsync</code></td>
-                <td><span class="rischio giallo"></span> attenzione</td>
-                <td>si rifà da capo, l'originale è intatto</td>
-              </tr>
-              <tr>
-                <td class="num">4</td>
-                <td>Correggere il <code>fstab</code> del clone</td>
-                <td><span class="rischio giallo"></span> attenzione</td>
-                <td>c'è la copia <code>fstab.backup</code></td>
-              </tr>
-              <tr>
-                <td class="num">5</td>
-                <td>Installare GRUB nella ESP</td>
-                <td><span class="rischio giallo"></span> attenzione</td>
-                <td>il vecchio avvio resta sulla ESP del disco esterno</td>
-              </tr>
-              <tr>
-                <td class="num">6</td>
-                <td>Collaudo</td>
-                <td><span class="rischio verde"></span> sicuro</td>
-                <td>F12 e riparti dal vecchio sistema</td>
-              </tr>
-              <tr>
-                <td class="num">7</td>
-                <td>Bonifica con <code>debsums</code> sul sistema nuovo</td>
-                <td><span class="rischio verde"></span> sicuro</td>
-                <td>—</td>
-              </tr>
-              <tr>
-                <td class="num">8</td>
-                <td>Formattare il vecchio disco</td>
-                <td><span class="rischio rosso"></span> delicato</td>
-                <td><strong>nessuno</strong> — solo dopo settimane di prova</td>
-              </tr>
-            </tbody>
-          </table>
+          <p class="didascalia">
+            La procedura di migrazione, con la colonna che conta davvero:
+            l'ultima.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fase</th>
+                  <th>Cosa</th>
+                  <th>Rischio</th>
+                  <th>Come torno indietro</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="num">0</td>
+                  <td>Backup dei dati insostituibili, verificato</td>
+                  <td><span class="rischio verde"></span> sicuro</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td class="num">1</td>
+                  <td>
+                    Da Windows: <code>powercfg /h off</code>, rimpicciolire
+                    <code>C:</code>
+                  </td>
+                  <td><span class="rischio rosso"></span> delicato</td>
+                  <td>lo spazio si può restituire a Windows</td>
+                </tr>
+                <tr>
+                  <td class="num">2</td>
+                  <td>Creare la partizione ext4 nello spazio libero</td>
+                  <td><span class="rischio giallo"></span> attenzione</td>
+                  <td>si cancella la partizione nuova</td>
+                </tr>
+                <tr>
+                  <td class="num">3</td>
+                  <td>Copiare il sistema con <code>rsync</code></td>
+                  <td><span class="rischio giallo"></span> attenzione</td>
+                  <td>si rifà da capo, l'originale è intatto</td>
+                </tr>
+                <tr>
+                  <td class="num">4</td>
+                  <td>Correggere il <code>fstab</code> del clone</td>
+                  <td><span class="rischio giallo"></span> attenzione</td>
+                  <td>c'è la copia <code>fstab.backup</code></td>
+                </tr>
+                <tr>
+                  <td class="num">5</td>
+                  <td>Installare GRUB nella ESP</td>
+                  <td><span class="rischio giallo"></span> attenzione</td>
+                  <td>il vecchio avvio resta sulla ESP del disco esterno</td>
+                </tr>
+                <tr>
+                  <td class="num">6</td>
+                  <td>Collaudo</td>
+                  <td><span class="rischio verde"></span> sicuro</td>
+                  <td>F12 e riparti dal vecchio sistema</td>
+                </tr>
+                <tr>
+                  <td class="num">7</td>
+                  <td>Bonifica con <code>debsums</code> sul sistema nuovo</td>
+                  <td><span class="rischio verde"></span> sicuro</td>
+                  <td>—</td>
+                </tr>
+                <tr>
+                  <td class="num">8</td>
+                  <td>Formattare il vecchio disco</td>
+                  <td><span class="rischio rosso"></span> delicato</td>
+                  <td>
+                    <strong>nessuno</strong> — solo dopo settimane di prova
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>

@@ -1211,62 +1211,64 @@ risultati = (ta.<span class="f">result</span>(), tb.<span class="f">result</span
           diversi. Sotto, le dimensioni su cui si decide davvero.
         </p>
 
-        <div class="tabella">
-          <table>
-            <caption>
-              I due modelli sulle dimensioni che contano quando si sceglie una
-              piattaforma.
-            </caption>
-            <thead>
-              <tr>
-                <th></th>
-                <th>Stackless (async/await)</th>
-                <th>Stackful (goroutine, virtual thread)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Colore delle funzioni</td>
-                <td>Sì, e si propaga verso l'alto</td>
-                <td>No</td>
-              </tr>
-              <tr>
-                <td>Costo di un task</td>
-                <td>Decine–centinaia di byte, sull'heap</td>
-                <td>Qualche kB di stack, che cresce</td>
-              </tr>
-              <tr>
-                <td>Punti di sospensione</td>
-                <td>Espliciti: fra due <code>await</code> sei atomico</td>
-                <td>Impliciti: il runtime commuta dove vuole</td>
-              </tr>
-              <tr>
-                <td>Errore tipico</td>
-                <td>Chiamata bloccante che strozza il loop</td>
-                <td>Corse critiche sulla memoria condivisa</td>
-              </tr>
-              <tr>
-                <td>Cancellazione</td>
-                <td>Immediata sui punti di <code>await</code>, e delicata</td>
-                <td>Cooperativa ed esplicita (<code>ctx</code>)</td>
-              </tr>
-              <tr>
-                <td>Runtime richiesto</td>
-                <td>Nessuno o a scelta (Rust); integrato (Python, JS)</td>
-                <td>Obbligatorio e non rimovibile</td>
-              </tr>
-              <tr>
-                <td>Integrazione con il C / codice nativo</td>
-                <td>Trasparente</td>
-                <td>Costosa: rompe l'illusione, serve un thread vero</td>
-              </tr>
-              <tr>
-                <td>Debug e stack trace</td>
-                <td>Frammentati: la pila logica non è quella reale</td>
-                <td>Naturali, è una pila di chiamate vera</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            I due modelli sulle dimensioni che contano quando si sceglie una
+            piattaforma.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Stackless (async/await)</th>
+                  <th>Stackful (goroutine, virtual thread)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Colore delle funzioni</td>
+                  <td>Sì, e si propaga verso l'alto</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <td>Costo di un task</td>
+                  <td>Decine–centinaia di byte, sull'heap</td>
+                  <td>Qualche kB di stack, che cresce</td>
+                </tr>
+                <tr>
+                  <td>Punti di sospensione</td>
+                  <td>Espliciti: fra due <code>await</code> sei atomico</td>
+                  <td>Impliciti: il runtime commuta dove vuole</td>
+                </tr>
+                <tr>
+                  <td>Errore tipico</td>
+                  <td>Chiamata bloccante che strozza il loop</td>
+                  <td>Corse critiche sulla memoria condivisa</td>
+                </tr>
+                <tr>
+                  <td>Cancellazione</td>
+                  <td>Immediata sui punti di <code>await</code>, e delicata</td>
+                  <td>Cooperativa ed esplicita (<code>ctx</code>)</td>
+                </tr>
+                <tr>
+                  <td>Runtime richiesto</td>
+                  <td>Nessuno o a scelta (Rust); integrato (Python, JS)</td>
+                  <td>Obbligatorio e non rimovibile</td>
+                </tr>
+                <tr>
+                  <td>Integrazione con il C / codice nativo</td>
+                  <td>Trasparente</td>
+                  <td>Costosa: rompe l'illusione, serve un thread vero</td>
+                </tr>
+                <tr>
+                  <td>Debug e stack trace</td>
+                  <td>Frammentati: la pila logica non è quella reale</td>
+                  <td>Naturali, è una pila di chiamate vera</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <p>
