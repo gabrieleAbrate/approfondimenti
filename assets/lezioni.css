@@ -120,13 +120,25 @@
   --conferma: #3e6b4a; /* verde bosco — pratica */
   --conferma-tenue: #eef4ef;
 
-  /* Colorazione della sintassi, statica e senza librerie. */
-  --cod-parola: #7c3a6e; /* parole chiave */
-  --cod-stringa: #3e6b4a;
-  --cod-commento: #8a867e;
-  --cod-numero: #a8442a;
-  --cod-funzione: #1b4d6b;
-  --cod-tipo: #7a5b22;
+  /* Colorazione della sintassi, statica e senza librerie.
+     I blocchi di codice sono l'unico elemento scuro della pagina: sono
+     oggetti da guardare, non prosa da leggere, e il fondo scuro li stacca
+     come una figura. Il codice IN LINEA resta chiaro — chip scuri sparsi
+     dentro un paragrafo lo bucherebbero.
+     La palette segue le relazioni di Catppuccin Mocha (quali categorie sono
+     vicine, quali lontane, i commenti smorzati) ma ruotata sul caldo: la
+     carta di questa collana è tiepida, e un fondo lavanda ci sembrerebbe
+     uno screenshot dell'editor incollato dentro un libro. */
+  --cod-fondo: #221f1b; /* la carta al negativo */
+  --cod-testo: #e4ddd1;
+  --cod-filo: #383229;
+  --cod-evid: #443a24; /* riga in evidenza */
+  --cod-parola: #cfa6d9; /* parole chiave — mauve scaldata */
+  --cod-stringa: #b5dc9b;
+  --cod-commento: #978e81;
+  --cod-numero: #f2b183;
+  --cod-funzione: #92b7e4;
+  --cod-tipo: #ecd39a;
 
   /* Caratteri */
   --serif:
@@ -608,6 +620,15 @@ dt > code,
   -webkit-box-decoration-break: clone;
 }
 
+/* Dentro un blocco il <code> non è un chip: senza questo, un .codice che sta
+   dentro un box si becca il fondo chiaro di `.box code` sopra quello scuro. */
+.codice pre code {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+}
+
 .codice {
   margin: var(--s4) 0;
   position: relative;
@@ -618,8 +639,11 @@ dt > code,
   padding: var(--s3);
   overflow-x: auto; /* scorre dentro il contenitore, mai la pagina */
   overscroll-behavior-x: contain;
-  --fondo-scorrevole: var(--fondo-2);
-  border: 1px solid var(--filo);
+  --fondo-scorrevole: var(--cod-fondo);
+  /* Su fondo scuro un'ombra nera al 13% non si vede: qui serve più peso. */
+  --ombra-scorrevole: rgba(0, 0, 0, 0.55);
+  color: var(--cod-testo);
+  border: 1px solid var(--cod-filo);
   border-radius: 5px;
   line-height: 1.6;
   tab-size: 2;
@@ -633,15 +657,17 @@ dt > code,
   right: var(--s2);
   transform: translateY(-50%);
   padding: 2px 8px;
-  background: var(--fondo);
-  border: 1px solid var(--filo);
+  /* Il cartellino sta a cavallo del bordo: sul blocco scuro va invertito,
+     altrimenti sparisce dentro il fondo. */
+  background: #2e2a23;
+  border: 1px solid var(--cod-filo);
   border-radius: 3px;
   font-family: var(--sans);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--testo-tenue);
+  color: #a89f91;
 }
 
 .codice .didascalia {
@@ -679,10 +705,10 @@ pre .t {
 pre .evid {
   display: inline-block;
   width: 100%;
-  background: #fbf0c4;
+  background: var(--cod-evid);
   box-shadow:
-    -8px 0 #fbf0c4,
-    8px 0 #fbf0c4;
+    -8px 0 var(--cod-evid),
+    8px 0 var(--cod-evid);
 }
 
 /* 8. Figure e tabelle ===================================================== */
@@ -739,6 +765,7 @@ figcaption {
      `contain` lo ferma dentro la tabella. */
   overscroll-behavior-x: contain;
   --fondo-scorrevole: var(--fondo);
+  --ombra-scorrevole: rgba(0, 0, 0, 0.13);
 }
 
 /* Invito allo scorrimento: due ombre ai lati, visibili solo dove resta
@@ -750,8 +777,16 @@ figcaption {
   background-image:
     linear-gradient(to right, var(--fondo-scorrevole), transparent),
     linear-gradient(to left, var(--fondo-scorrevole), transparent),
-    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.13), transparent),
-    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.13), transparent);
+    radial-gradient(
+      farthest-side at 0 50%,
+      var(--ombra-scorrevole),
+      transparent
+    ),
+    radial-gradient(
+      farthest-side at 100% 50%,
+      var(--ombra-scorrevole),
+      transparent
+    );
   background-position:
     left center,
     right center,
@@ -1059,6 +1094,27 @@ blockquote cite {
   .schema,
   pre {
     background: none;
+  }
+  /* Su carta il blocco torna chiaro: i pastelli del tema scuro, stampati su
+     bianco, sarebbero illeggibili. Bastano le variabili — gli span nell'HTML
+     non sanno di che colore sono. */
+  :root {
+    --cod-testo: #000;
+    --cod-evid: #fbf0c4;
+    --cod-parola: #7c3a6e;
+    --cod-stringa: #3e6b4a;
+    --cod-commento: #6b6862;
+    --cod-numero: #a8442a;
+    --cod-funzione: #1b4d6b;
+    --cod-tipo: #7a5b22;
+  }
+  .codice pre {
+    border-color: #999;
+  }
+  .codice[data-lang]::before {
+    background: none;
+    border-color: #999;
+    color: #444;
   }
   .box {
     border-left-width: 2px;
