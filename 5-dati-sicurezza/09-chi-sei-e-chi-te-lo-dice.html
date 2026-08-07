@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chi sei e chi te lo dice · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 9,
+        "titolo": "Chi sei e chi te lo dice",
+        "sottotitolo": "Sessioni, token e OAuth: le scelte vere dietro il login",
+        "area": "dati-sicurezza",
+        "tag": ["sicurezza", "web", "http", "oauth", "identita"],
+        "data": "2026-08-07",
+        "minuti": 22,
+        "sommario": "HTTP non ricorda niente, quindi ogni richiesta deve ridimostrare chi sei: da qui nascono le due famiglie — lo stato sul server o la prova firmata che viaggia. Perché il JWT non si revoca e i refresh token esistono per rattoppare quel buco, perché il posto in cui metti la prova conta più di com'è fatta, come funziona davvero Authorization Code + PKCE, e la confusione più costosa del settore: OAuth non è autenticazione, l'identità l'ha aggiunta OIDC."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Il flusso OAuth a passi. Un diagramma di sequenza con quattro corsie
+         è illeggibile a 375px: le etichette delle frecce non hanno dove
+         stare. Qui i passi scendono, e la colonna "chi parla" resta stretta
+         e monospaziata così l'occhio la salta o la usa a piacere. */
+      .flusso {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: passo;
+        text-align: left;
+      }
+      .flusso li {
+        counter-increment: passo;
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: var(--s2);
+        padding: var(--s2) 0;
+        border-top: 1px solid var(--filo);
+      }
+      .flusso li:first-child {
+        border-top: none;
+      }
+      .flusso li::before {
+        content: counter(passo);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--fondo);
+        background: var(--accento);
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        margin-top: 3px;
+      }
+      .flusso .chi {
+        display: block;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--testo-tenue);
+        margin-bottom: 2px;
+      }
+      .flusso .cosa {
+        font-family: var(--sans);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .flusso em {
+        color: var(--accento);
+        font-style: normal;
+        font-weight: 600;
+      }
+
+      /* L'anatomia del JWT: tre segmenti che devono restare distinguibili
+         anche quando la stringa va a capo tre volte su un telefono. */
+      .jwt {
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.7;
+        word-break: break-all;
+        text-align: left;
+        background: var(--cod-fondo);
+        color: var(--cod-testo);
+        border-radius: 5px;
+        padding: var(--s3);
+      }
+      .jwt .h {
+        color: var(--cod-tipo);
+      }
+      .jwt .p {
+        color: var(--cod-stringa);
+      }
+      .jwt .f {
+        color: var(--cod-funzione);
+      }
+      .jwt .punto {
+        color: var(--attenzione);
+        font-weight: 700;
+      }
+      .jwt-legenda {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s1) var(--s3);
+        justify-content: center;
+        margin-top: var(--s2);
+        font-family: var(--sans);
+        font-size: 13px;
+        color: var(--testo-tenue);
+      }
+      .jwt-legenda b {
+        font-weight: 600;
+      }
+      .jwt-legenda .h {
+        color: #8a6d1f;
+      }
+      .jwt-legenda .p {
+        color: var(--conferma);
+      }
+      .jwt-legenda .f {
+        color: var(--accento);
+      }
+
+      /* La tabella dei posti dove tenere la prova: prima colonna etichetta,
+         le altre tre corte. Senza questo la prima si spartisce lo spazio
+         con le altre e le risposte "sì/no" prendono mezza riga. */
+      .tabella--posti td:not(:first-child),
+      .tabella--posti th:not(:first-child) {
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Dati e sicurezza ·
+          <span class="numero">Lezione 09</span>
+        </p>
+
+        <h1>Chi sei e chi te lo dice</h1>
+
+        <p class="sottotitolo">
+          Sessioni, token e OAuth: le scelte vere dietro il login
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-08-07">7 agosto 2026</time>
+          <span class="sep">·</span>
+          <span>22 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">sicurezza</span>
+          <span class="tag">web</span>
+          <span class="tag">http</span>
+          <span class="tag">oauth</span>
+          <span class="tag">identità</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          L'autenticazione è la parte del web che tutti implementano e quasi
+          nessuno progetta. Si cerca «login Node JWT», si incolla lo snippet,
+          funziona, si passa oltre — e per anni si porta dietro un'architettura
+          che nessuno ha mai scelto, con dentro un paio di decisioni che
+          diventano un problema solo quando l'applicazione ha utenti veri.
+        </p>
+        <p>
+          Questa lezione ricostruisce la catena dal basso: perché HTTP costringe
+          a rispedire la prova a ogni richiesta, quali sono le due sole famiglie
+          di risposte possibili, che cosa si paga scegliendo l'una o l'altra, e
+          come si arriva da lì fino a OAuth e OIDC — che sono due cose diverse,
+          e confonderle è il singolo errore più costoso del settore.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <!-- ============================================================ 1 -->
+        <h2>HTTP non ricorda niente: ogni richiesta riparte da zero</h2>
+
+        <p>
+          Il protocollo su cui gira tutto il web è, per progetto, senza memoria.
+          Il server riceve una richiesta, risponde, e dimentica. La richiesta
+          successiva — anche se arriva dallo stesso browser un millisecondo dopo
+          — è un foglio bianco: stesso indirizzo IP magari, ma l'IP non è
+          un'identità (dietro c'è una rete universitaria con duemila persone) e
+          soprattutto non è un <em>segreto</em>, quindi chiunque può
+          dichiararlo.
+        </p>
+
+        <p>
+          Ne discende una conseguenza che vale la pena scrivere per esteso,
+          perché tutto il resto è un corollario:
+          <strong
+            >il browser deve allegare a ogni singola richiesta una prova di chi
+            è</strong
+          >. Non una volta al login: sempre. Duecento volte per caricare una
+          pagina con le sue immagini e le sue chiamate API.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Apri la scheda «Rete» degli strumenti per sviluppatori su un sito
+            dove sei autenticato e guarda una richiesta qualunque — anche quella
+            di una piccola icona. Fra le intestazioni trovi un
+            <code>Cookie:</code> con dentro la tua prova. Non c'è nessun
+            «collegamento aperto» col server: c'è quella riga, ripetuta ogni
+            volta, che è tutto ciò che ti distingue da un estraneo.
+          </p>
+        </div>
+
+        <p>
+          Prima di andare avanti conviene separare tre parole che nella
+          conversazione quotidiana si accavallano di continuo, e che descrivono
+          tre momenti distinti:
+        </p>
+
+        <ul>
+          <li>
+            <strong>Autenticazione</strong> — <em>chi sei</em>. Succede una
+            volta: password, codice via app, passkey.
+          </li>
+          <li>
+            <strong>Sessione</strong> — <em>come continui a dimostrarlo</em>. È
+            il problema di questa lezione: quel pezzetto di dato che riparte a
+            ogni richiesta.
+          </li>
+          <li>
+            <strong>Autorizzazione</strong> — <em>che cosa puoi fare</em>. Sei
+            autenticato come Gabriele, ma puoi cancellare il progetto di qualcun
+            altro? Domanda diversa, risposta diversa, codice diverso.
+          </li>
+        </ul>
+
+        <p>
+          Tenerle separate non è pignoleria terminologica: quasi tutte le falle
+          gravi che vedrai nascono da un pezzo di codice che ha risposto a una
+          delle tre domande credendo di rispondere a un'altra.
+        </p>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Il cookie nasce nel 1994 da Lou Montulli, a Netscape, e non c'entra
+            niente col login: serviva a far funzionare un
+            <em>carrello della spesa</em>. Un negozio online deve ricordare cosa
+            hai messo nel carrello fra una pagina e l'altra, e il protocollo non
+            glielo permetteva. La soluzione — «ti do una scatoletta, tu me la
+            riporti indietro tutte le volte» — era volutamente generica, e
+            proprio per questo è finita a reggere l'identità di tutto il web, la
+            pubblicità comportamentale e vent'anni di normative sulla privacy.
+            Un meccanismo pensato per le scarpe nel carrello.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 2 -->
+        <h2>Le due famiglie: lo stato sul server, o la prova che viaggia</h2>
+
+        <p>
+          Dato che la prova deve viaggiare a ogni richiesta, esistono
+          esattamente due modi di costruirla. Non tre, non dieci: due, e ogni
+          tecnologia che incontrerai è una variante dell'una o dell'altra.
+        </p>
+
+        <p>
+          <strong>Prima famiglia: il riferimento.</strong> Il server, al login,
+          genera un numero casuale lungo e imprevedibile — 128 bit da un
+          generatore crittografico — lo salva in una tabella insieme a «questo è
+          l'utente 4711, scade fra due ore», e ne manda al browser una copia. Il
+          browser lo rispedisce; il server lo cerca; se lo trova sa chi sei. La
+          stringa in sé non significa nulla: è una chiave d'archivio. Chi la
+          intercetta non impara niente su di te, ma può usarla — ed è per questo
+          che si chiama <em>bearer</em>, «al portatore»: vale per chiunque ce
+          l'abbia, come una banconota.
+        </p>
+
+        <p>
+          <strong>Seconda famiglia: l'asserzione firmata.</strong> Il server non
+          salva niente. Scrive in chiaro «utente 4711, scade alle 14:30», ci
+          appende una firma crittografica, e manda tutto al browser. Alla
+          richiesta successiva verifica la firma: se torna, il contenuto non è
+          stato toccato, e può fidarsi di quello che c'è scritto senza
+          consultare alcun archivio. È il <dfn>JWT</dfn> (JSON Web Token), e il
+          suo fascino è tutto in quella frase:
+          <em>senza consultare alcun archivio</em>.
+        </p>
+
+        <figure>
+          <div class="jwt">
+            <span class="h">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</span
+            ><span class="punto">.</span
+            ><span class="p"
+              >eyJzdWIiOiI0NzExIiwibmFtZSI6IkdhYnJpZWxlIiwiaWF0IjoxNzU0NTY3ODAwLCJleHAiOjE3NTQ1NzE0MDB9</span
+            ><span class="punto">.</span
+            ><span class="f">dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk</span>
+          </div>
+          <p class="jwt-legenda">
+            <span><b class="h">header</b> — quale algoritmo</span>
+            <span><b class="p">payload</b> — le affermazioni</span>
+            <span><b class="f">firma</b> — la garanzia</span>
+          </p>
+          <figcaption>
+            Tre pezzi separati da un punto. I primi due sono JSON codificato in
+            Base64url: <strong>leggibili da chiunque</strong>, non cifrati. Il
+            terzo è la firma sui primi due.
+          </figcaption>
+        </figure>
+
+        <p>
+          Decodificare quel payload è un esercizio da dieci secondi — è quello
+          che fa <code>jwt.io</code> — e restituisce:
+        </p>
+
+        <div class="codice" data-lang="json">
+          <pre><code>{
+  <span class="s">"sub"</span>: <span class="s">"4711"</span>,          <span class="c">// subject: di chi parla il token</span>
+  <span class="s">"name"</span>: <span class="s">"Gabriele"</span>,
+  <span class="s">"iat"</span>: <span class="n">1754567800</span>,      <span class="c">// issued at: quando è nato</span>
+  <span class="s">"exp"</span>: <span class="n">1754571400</span>       <span class="c">// expiry: dopo, non vale più</span>
+}</code></pre>
+          <p class="didascalia">
+            Nessun campo è segreto e nessuno deve esserlo. La firma garantisce
+            che il payload non sia stato <em>modificato</em>; non lo nasconde.
+            Metterci dentro il codice fiscale dell'utente significa spedirlo in
+            chiaro a ogni richiesta.
+          </p>
+        </div>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Il JWT nasce da un problema di scala, non di sicurezza</span
+            >
+          </h4>
+          <p>
+            La sessione classica ha un difetto operativo: lo stato. Se hai venti
+            server dietro un bilanciatore, la sessione creata dal server 3 deve
+            essere visibile anche al server 17 — quindi o inchiodi l'utente al
+            suo server (<em>sticky session</em>, e quando quel server cade
+            cadono tutti i suoi utenti), o metti le sessioni in un archivio
+            condiviso come Redis, che diventa un componente critico da tenere in
+            piedi e da consultare a ogni singola richiesta.
+          </p>
+          <p>
+            Il token firmato cancella il problema: qualunque server sappia la
+            chiave può verificare qualunque token, da solo, in microsecondi,
+            senza rete di mezzo. È una soluzione pensata per architetture a
+            microservizi e per il traffico fra macchine — non per il login di
+            un'applicazione web con un server solo, che è il caso in cui viene
+            adottata più spesso.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 3 -->
+        <h2>Il prezzo dell'asserzione firmata è la revoca</h2>
+
+        <p>
+          Rileggi la promessa del JWT: il server verifica il token
+          <em>senza consultare alcun archivio</em>. Adesso arriva l'utente che
+          scrive «mi hanno rubato il portatile, chiudi tutte le sessioni». Il
+          server dovrebbe invalidare un token… che non ha mai salvato e che non
+          guarda da nessuna parte. Non può. Quel token continuerà a essere
+          valido, per chiunque ce l'abbia, fino alla scadenza scritta dentro di
+          sé.
+        </p>
+
+        <p>
+          Non è un difetto d'implementazione, è la conseguenza logica del
+          vantaggio: hai comprato l'indipendenza dallo stato pagandola in
+          <strong>impossibilità di cambiare idea</strong>. Da qui in poi tutto
+          quello che vedrai nei sistemi a token è un modo di rendere quel
+          difetto tollerabile.
+        </p>
+
+        <p>
+          La risposta standard è a due tempi. L'<dfn>access token</dfn> — quello
+          che viaggia a ogni richiesta — si fa vivere pochissimo: cinque, quindici
+          minuti. Così la finestra di abuso è corta. Ma nessuno vuole
+          riautenticarsi ogni quarto d'ora, e allora accanto c'è il
+          <dfn>refresh token</dfn>: vive settimane, non si usa mai per accedere
+          alle risorse, serve solo a chiedere un nuovo access token — e
+          <strong>quello sì che è salvato nel database</strong>, quindi si può
+          revocare.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Guarda cosa è successo: il refresh token è un identificatore opaco,
+            registrato lato server, che rappresenta una sessione revocabile.
+            Cioè è esattamente una sessione classica. L'architettura «senza
+            stato» ha finito per contenere lo stato che aveva promesso di
+            eliminare — semplicemente lo consulta ogni cinque minuti invece che
+            a ogni richiesta. Che è un compromesso legittimo e spesso ottimo:
+            l'importante è sapere che è quello che hai comprato.
+          </p>
+        </div>
+
+        <p>
+          Su questo impianto si aggiunge la difesa più elegante del giro, la
+          <dfn>rotazione con rilevamento del riuso</dfn>: ogni volta che un
+          refresh token viene speso, viene bruciato e sostituito con uno nuovo.
+          Se un giorno arriva un refresh token <em>già usato</em>, c'è una sola
+          spiegazione — qualcuno ne ha una copia — e il server reagisce
+          revocando l'intera catena, buttando fuori sia l'attaccante sia
+          l'utente legittimo. Meglio un logout inaspettato che un intruso
+          silenzioso.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >La lista di revoca che riporta indietro tutto</span
+            >
+          </h4>
+          <p>
+            Prima o poi qualcuno propone: «teniamo i JWT lunghi e ci mettiamo
+            accanto una <em>blacklist</em> in Redis dei token revocati». Sembra
+            una toppa da niente, e invece è una capitolazione: ora
+            <strong>ogni richiesta interroga Redis</strong>, cioè hai il costo
+            operativo della sessione classica, e in più il payload gonfio, la
+            crittografia da verificare, i token illeggibili nei log e la
+            complessità della rotazione. Hai pagato il prezzo del token per
+            ottenere il comportamento della sessione.
+          </p>
+          <p>
+            La domanda giusta viene prima:
+            <em>ti serve davvero l'assenza di stato?</em> Se l'applicazione è un
+            server con un database, la sessione con cookie è più semplice, più
+            sicura per difetto e più facile da revocare. Il JWT dà il meglio
+            dove attraversa un confine — fra servizi diversi, verso API di
+            terzi, dentro un'architettura distribuita.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">L'algoritmo lo dichiara il token stesso</span>
+          </h4>
+          <p>
+            Nell'header del JWT c'è <code>"alg"</code>, e per anni molte
+            librerie si sono fidate di quel campo per decidere come verificare.
+            Il che apre due attacchi da manuale: mettere
+            <code>"alg": "none"</code> e spedire un token senza firma; oppure,
+            su un server che si aspetta RS256, dichiarare <code>HS256</code> e
+            firmare con la <em>chiave pubblica</em> del server — che è pubblica,
+            quindi la conosci — sperando che la libreria la usi come segreto
+            HMAC.
+          </p>
+          <p>
+            Le librerie mantenute oggi ti obbligano a dichiarare tu l'algoritmo
+            atteso, ed è così che va fatto:
+            <code>verify(token, chiave, {algorithms: ['RS256']})</code>. La
+            lezione generale vale ben oltre i JWT —
+            <strong
+              >non lasciare che sia il dato non fidato a dirti come va
+              validato</strong
+            >.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 4 -->
+        <h2>Dove metti la prova conta più di com'è fatta</h2>
+
+        <p>
+          Questa è la sezione che, statisticamente, cambia più codice. Perché la
+          domanda «sessione o JWT?» viene sempre posta, mentre quella davvero
+          decisiva — <em>in quale posto del browser tieni quella stringa?</em> —
+          quasi mai. E i posti disponibili hanno proprietà di sicurezza
+          radicalmente diverse.
+        </p>
+
+        <p>
+          Un cookie con l'attributo <code>HttpOnly</code> è invisibile a
+          JavaScript: <code>document.cookie</code> non lo vede, punto. Il
+          browser lo allega da sé alle richieste verso quel dominio. Un valore
+          in <code>localStorage</code>, al contrario, esiste <em>solo</em> per
+          JavaScript: ogni riga di codice che gira nella pagina può leggerlo, e
+          va allegato a mano a ogni chiamata.
+        </p>
+
+        <div class="tabella tabella--posti">
+          <p class="didascalia">
+            Dove tenere la prova di sessione, e cosa comporta ogni scelta.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Posto</th>
+                  <th>Letto da JS</th>
+                  <th>Allegato da solo</th>
+                  <th>Rubabile con XSS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Cookie <code>HttpOnly</code></td>
+                  <td>no</td>
+                  <td>sì (attenzione: CSRF)</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td>Cookie normale</td>
+                  <td>sì</td>
+                  <td>sì</td>
+                  <td>sì</td>
+                </tr>
+                <tr>
+                  <td><code>localStorage</code></td>
+                  <td>sì</td>
+                  <td>no</td>
+                  <td>sì</td>
+                </tr>
+                <tr>
+                  <td>Variabile in memoria</td>
+                  <td>sì (solo dal tuo codice)</td>
+                  <td>no</td>
+                  <td>sì, ma solo finché la scheda è aperta</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          Le due minacce che quella tabella misura hanno nomi precisi e vale la
+          pena non confonderle mai più:
+        </p>
+
+        <ul>
+          <li>
+            <strong>XSS</strong> — codice dell'attaccante che gira
+            <em>dentro</em> la tua pagina, con tutti i privilegi della tua
+            pagina.
+          </li>
+          <li>
+            <strong>CSRF</strong> — un sito ostile che fa partire una richiesta
+            <em>verso</em> il tuo sito dal browser della vittima, sfruttando il
+            fatto che il browser allega i cookie da solo, per gentilezza.
+          </li>
+        </ul>
+
+        <div class="esempio">
+          <p>
+            CSRF in tre righe: sei autenticato sulla tua banca, apri
+            <code>gattini.example</code>, e quella pagina contiene un form che
+            si invia da solo verso <code>banca.example/bonifico</code>. Il
+            browser, vedendo una richiesta a <code>banca.example</code>, allega
+            diligentemente il tuo cookie di sessione. Il server della banca
+            riceve una richiesta perfettamente autenticata — perché lo è — che
+            tu non hai mai voluto fare. Nota bene: l'attaccante non legge
+            <em>niente</em>, la risposta gli è preclusa. Non gli serve: gli
+            basta che l'azione avvenga.
+          </p>
+        </div>
+
+        <p>
+          Contro CSRF la difesa moderna arriva dal browser stesso, con
+          l'attributo <code>SameSite</code>. Da Chrome 80 — febbraio 2020, oggi
+          il comportamento di tutti i browser mainstream — un cookie senza
+          attributo esplicito è trattato come <code>Lax</code>: viene allegato
+          alle navigazioni di primo livello (clicchi un link e arrivi sul sito
+          già autenticato, come è giusto) ma <strong>non</strong> alle richieste
+          POST partite da un altro sito. L'attacco del form automatico, così, è
+          morto per impostazione predefinita. Con <code>Strict</code> il cookie
+          non parte nemmeno seguendo un link, che è impeccabile e
+          fastidiosissimo: arrivi da Google sul tuo sito e sembri sconnesso.
+        </p>
+
+        <div class="codice" data-lang="http">
+          <pre><code><span class="c"># Il cookie di sessione come si scrive nel 2026</span>
+Set-Cookie: <span class="evid">__Host-</span>sid=k7Rm2p...; <span class="k">HttpOnly</span>; <span class="k">Secure</span>; <span class="k">SameSite</span>=Lax; <span class="k">Path</span>=/
+
+<span class="c"># Il prefisso __Host- non è decorazione: il browser RIFIUTA il cookie</span>
+<span class="c"># se non ha Secure, se non ha Path=/, o se dichiara un Domain.</span>
+<span class="c"># Serve contro il "cookie tossing": un sottodominio compromesso</span>
+<span class="c"># (blog.tuosito.it) che prova a scriverti addosso un cookie di sessione.</span></code></pre>
+          <p class="didascalia">
+            Quattro attributi, ognuno contro una minaccia diversa:
+            <code>HttpOnly</code> contro il furto via XSS,
+            <code>Secure</code> contro l'intercettazione in chiaro,
+            <code>SameSite</code> contro CSRF, il prefisso contro i sottodomini
+            ostili.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«Metto il JWT in localStorage così sono immune a CSRF»</span
+            >
+          </h4>
+          <p>
+            La premessa è vera: se la prova non è un cookie, il browser non la
+            allega da solo, e CSRF sparisce. Il guaio è cosa hai preso in
+            cambio. Con la prova in <code>localStorage</code>, una singola
+            vulnerabilità XSS — una libreria compromessa, un campo di testo che
+            rende HTML, un annuncio pubblicitario — permette all'attaccante di
+            leggere il token con <strong>una riga</strong> e di spedirselo sul
+            proprio server. Da quel momento ha una sessione tua che funziona dal
+            <em>suo</em> computer, per tutta la durata del token.
+          </p>
+          <p>
+            Con un cookie <code>HttpOnly</code> lo stesso XSS resta grave — può
+            far compiere azioni al browser della vittima finché la pagina è
+            aperta — ma il segreto non esce: l'attaccante è confinato dentro
+            quella scheda.
+            <strong
+              >Hai scambiato una minaccia che il browser neutralizza da solo con
+              una che devi neutralizzare tu, per sempre, su ogni riga di
+              codice.</strong
+            >
+            È un cattivo affare, ed è per questo che la raccomandazione è
+            invertita rispetto a come circola nei tutorial.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Il terzo posto della tabella — la variabile in memoria — è la scelta
+            di chi vuole tenere l'access token in una SPA senza esporlo alla
+            persistenza: sparisce a ogni ricaricamento di pagina, e il refresh
+            avviene tramite un cookie <code>HttpOnly</code>. Riduce la finestra,
+            non elimina l'XSS. E per gli scenari incorporati (il widget di chat
+            dentro il sito di qualcun altro) esiste da poco l'attributo
+            <code>Partitioned</code> — i cookie CHIPS, entrati nella
+            <em>baseline</em> dei browser a fine 2025 — che dà a un cookie
+            cross-site un contenitore separato per ogni sito ospitante.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 5 -->
+        <h2>OAuth non serve a fare login: serve a delegare</h2>
+
+        <p>
+          Fino a qui c'erano due attori: il tuo browser e il tuo server. OAuth
+          nasce per un problema che non compare in quella coppia. Metà anni
+          Duemila: un sito ti offre di trovare i tuoi amici già iscritti, e per
+          farlo <strong>ti chiede la password della tua email</strong>. Tu
+          gliela dai. Il sito entra nella tua casella come te, e a quel punto
+          può leggere tutto, cancellare tutto, e cambiare la password. È il
+          <em>password anti-pattern</em>, ed era la prassi.
+        </p>
+
+        <p>
+          OAuth è la risposta strutturale a quella follia: un modo per dire
+          «questa applicazione può leggere i miei contatti, solo quelli, e posso
+          togliergliela quando voglio»
+          <strong>senza mai consegnarle la password</strong>. Da cui i quattro
+          ruoli, che conviene imparare come nomi propri perché la documentazione
+          li usa ovunque:
+        </p>
+
+        <ul>
+          <li>
+            <strong>Resource owner</strong> — tu, l'essere umano proprietario
+            dei dati.
+          </li>
+          <li>
+            <strong>Client</strong> — l'applicazione che vuole accedere ai tuoi
+            dati. Non è «il browser»: è chi chiede.
+          </li>
+          <li>
+            <strong>Authorization server</strong> — chi ti conosce, ti autentica
+            e rilascia i token (Google, GitHub, l'Identity Provider aziendale).
+          </li>
+          <li>
+            <strong>Resource server</strong> — l'API che custodisce i dati e
+            accetta i token.
+          </li>
+        </ul>
+
+        <p>
+          Il flusso da usare oggi è uno solo —
+          <dfn>Authorization Code con PKCE</dfn> — e vale la pena seguirlo passo
+          per passo, perché ogni passo esiste per fermare un attacco preciso.
+        </p>
+
+        <figure>
+          <ol class="flusso">
+            <li>
+              <span class="chi">client → sé stesso</span>
+              <span class="cosa"
+                >Genera un segreto casuale, il <em>code_verifier</em>, e ne
+                calcola l'impronta SHA-256: il <em>code_challenge</em>. Il
+                segreto resta a casa; parte solo l'impronta.</span
+              >
+            </li>
+            <li>
+              <span class="chi">client → browser → auth server</span>
+              <span class="cosa"
+                >Redirige l'utente a Google con: chi sono
+                (<code>client_id</code>), cosa voglio (<code>scope</code>), dove
+                tornare (<code>redirect_uri</code>), un
+                <em>state</em> antifalsificazione e il
+                <em>code_challenge</em>.</span
+              >
+            </li>
+            <li>
+              <span class="chi">utente ↔ auth server</span>
+              <span class="cosa"
+                >L'utente si autentica <strong>sul sito di Google</strong>, non
+                sul tuo, e vede la schermata di consenso. La password non tocca
+                mai il client: è tutto il punto dell'esercizio.</span
+              >
+            </li>
+            <li>
+              <span class="chi">auth server → browser → client</span>
+              <span class="cosa"
+                >Rimanda indietro al <code>redirect_uri</code> un
+                <em>authorization code</em>: un codice usa-e-getta, di per sé
+                inutile, che vale pochi secondi.</span
+              >
+            </li>
+            <li>
+              <span class="chi">client → auth server</span>
+              <span class="cosa"
+                >Scambio finale, dal <strong>retro</strong>: il client manda il
+                codice <em>insieme al code_verifier</em>. Il server ricalcola
+                l'impronta e la confronta con quella del passo 2.</span
+              >
+            </li>
+            <li>
+              <span class="chi">auth server → client</span>
+              <span class="cosa"
+                >Se le impronte coincidono, consegna access token e refresh
+                token. Su un canale diretto, non nell'URL, non nel
+                browser.</span
+              >
+            </li>
+          </ol>
+          <figcaption>
+            Authorization Code + PKCE. Il codice passa dal browser, i token no:
+            è questa asimmetria a reggere l'intera costruzione.
+          </figcaption>
+        </figure>
+
+        <p>
+          Perché tutta questa ginnastica invece di consegnare il token
+          direttamente al passo 4? Perché il passo 4 attraversa il browser, e
+          tutto ciò che attraversa il browser lascia tracce: nella cronologia,
+          nei log del proxy, nell'intestazione <code>Referer</code> che parte
+          verso il primo script di analytics della pagina. Il vecchio
+          <em>implicit flow</em> faceva esattamente quello — token nel frammento
+          dell'URL — ed è la ragione per cui OAuth 2.1 lo ha semplicemente
+          <strong>rimosso dalla specifica</strong>.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >PKCE nasce sui telefoni e finisce ovunque</span
+            >
+          </h4>
+          <p>
+            Il flusso con codice si reggeva su un'assunzione: solo il client
+            vero può scambiare il codice, perché solo lui conosce il
+            <em>client secret</em>. Assunzione ragionevole per un server; falsa
+            per un'app mobile, che il segreto lo porta dentro l'APK e che riceve
+            il redirect su uno schema URL personalizzato
+            (<code>miapp://callback</code>) che
+            <strong
+              >qualunque altra app installata può dichiarare di gestire</strong
+            >. Un'app ostile intercettava il codice e lo spendeva.
+          </p>
+          <p>
+            PKCE risolve il problema con un'idea minuscola: chi ha iniziato lo
+            scambio dimostra di essere lo stesso che lo finisce, esibendo la
+            preimmagine di un'impronta che ha annunciato prima. Il codice
+            intercettato diventa inutile senza il verifier, che non ha mai
+            viaggiato. Era pensato per i client pubblici, ma è così economico e
+            così efficace che
+            <strong>OAuth 2.1 lo rende obbligatorio per tutti</strong>, server
+            compresi — anche perché neutralizza gli attacchi di iniezione del
+            codice a cui era vulnerabile pure un client confidenziale.
+          </p>
+        </aside>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Che cos'è OAuth 2.1, allo stato attuale</span>
+          </h4>
+          <p>
+            OAuth 2.1 non è un protocollo nuovo: è un
+            <strong>consolidamento</strong>. Prende OAuth 2.0 (RFC 6749, 2012) e
+            i dieci anni di errata e best practice accumulati sopra, e ne fa un
+            documento solo — rendendo PKCE obbligatorio, eliminando implicit
+            grant e password grant, ed esigendo che i
+            <code>redirect_uri</code> siano confrontati come stringhe esatte,
+            senza caratteri jolly. È ancora un <em>draft</em> IETF (al momento
+            della scrittura, <code>draft-ietf-oauth-v2-1</code> è alla
+            quindicesima revisione), ma i grandi provider lo implementano già:
+            nella pratica è il profilo corrente di OAuth, RFC o no.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 6 -->
+        <h2>OIDC: il livello che ha aggiunto l'identità mancante</h2>
+
+        <p>
+          Adesso il punto che merita da solo il prezzo del biglietto. Alla fine
+          del flusso hai un access token. Che cosa ti dice sull'utente?
+          <strong>Niente.</strong> Un access token dice «il portatore può
+          leggere i contatti di qualcuno». È un biglietto del cinema: prova un
+          diritto, non un'identità. Non c'è nessun campo che significhi «questo
+          è l'utente 4711 e si è autenticato adesso», e se ce n'è uno, non è per
+          te — l'access token è destinato al <em>resource server</em>, il client
+          non dovrebbe nemmeno guardarci dentro.
+        </p>
+
+        <p>
+          È esattamente qui che si annida il bug classico: prendo l'access
+          token, chiamo <code>/me</code> dell'API, mi torna
+          <code>{"id": 4711}</code>, considero l'utente autenticato. Sembra
+          funzionare. È rotto, e in un modo che non si vede mai in prova.
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Il vice confuso: autenticarsi con un access token</span
+            >
+          </h4>
+          <p>
+            Un access token non dichiara <em>a chi è stato rilasciato</em>. Se
+            la tua applicazione accetta come prova d'identità qualunque token
+            che faccia rispondere <code>/me</code>, allora accetta anche un
+            token ottenuto da
+            <strong>un'applicazione completamente diversa</strong>. Basta che
+            l'attaccante gestisca una qualsiasi applicazioncina — un giochino, un
+            tema per il desktop — dove la vittima ha fatto «Accedi con Google»
+            concedendo un permesso qualunque: prende quel token, lo presenta al
+            tuo sito, e il tuo sito lo identifica come la vittima.
+          </p>
+          <p>
+            Non è teoria: è il modo in cui sono cadute molte implementazioni
+            casalinghe di «Sign in with Facebook» negli anni Dieci. Il nome del
+            difetto è <em>confused deputy</em> — un componente fidato indotto a
+            usare la propria autorità per conto di qualcun altro.
+          </p>
+        </aside>
+
+        <p>
+          <dfn>OpenID Connect</dfn> è il livello sottile che riempie quel vuoto,
+          costruito sopra OAuth invece che accanto. Aggiunge uno
+          <code>scope=openid</code> e, in risposta, un token in più: l'<dfn
+            >ID token</dfn
+          >. Un JWT, questa volta destinato <strong>al client</strong>, che dice
+          chi è l'utente — e che si valida controllando dei campi non
+          negoziabili:
+        </p>
+
+        <div class="codice" data-lang="json">
+          <pre><code>{
+  <span class="s">"iss"</span>: <span class="s">"https://accounts.google.com"</span>,  <span class="c">// chi lo ha emesso: è chi mi aspetto?</span>
+  <span class="evid"><span class="s">"aud"</span>: <span class="s">"1234.apps.googleusercontent.com"</span>, <span class="c">// per chi: DEVE essere il mio client_id</span></span>
+  <span class="s">"sub"</span>: <span class="s">"117... "</span>,                    <span class="c">// l'utente, stabile e opaco</span>
+  <span class="s">"nonce"</span>: <span class="s">"a91f..."</span>,                  <span class="c">// il valore che avevo mandato io</span>
+  <span class="s">"exp"</span>: <span class="n">1754571400</span>,
+  <span class="s">"email"</span>: <span class="s">"tizio@example.com"</span>,
+  <span class="s">"email_verified"</span>: <span class="k">true</span>
+}</code></pre>
+          <p class="didascalia">
+            La riga evidenziata è la cura contro il <em>confused deputy</em>:
+            <code>aud</code> lega il token a un destinatario preciso, e un token
+            emesso per l'app di qualcun altro viene scartato dalla verifica.
+          </p>
+        </div>
+
+        <p>
+          Gli altri due dettagli che nessuno racconta e che poi si pagano:
+          <code>sub</code> è l'unico identificatore <strong>stabile</strong> —
+          l'email cambia, e chi usa l'email come chiave primaria degli utenti
+          prima o poi fonde due account per sbaglio — e
+          <code>email_verified</code> va sempre controllato, altrimenti un
+          provider compiacente ti fa entrare come chiunque dichiarando la sua
+          email.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Scoperta automatica, e chiavi che ruotano</span
+            >
+          </h4>
+          <p>
+            Ogni provider OIDC espone un documento a
+            <code>/.well-known/openid-configuration</code> con dentro tutti i
+            suoi endpoint, e da lì un <code>jwks_uri</code>: l'elenco delle
+            chiavi pubbliche di firma, ciascuna con un <code>kid</code>.
+            L'header di ogni ID token indica quale <code>kid</code> è stato
+            usato, e la tua libreria scarica il mazzo, tiene la chiave in cache
+            e ne prende una nuova quando ne compare una sconosciuta. È così che
+            un provider può ruotare le chiavi senza avvisare nessuno — e il
+            motivo per cui la configurazione di un client OIDC serio è una riga
+            di URL, non venti di costanti copiate a mano.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 7 -->
+        <h2>Come si sceglie oggi, e perché il consenso è tornato al cookie</h2>
+
+        <p>
+          Rimane la domanda pratica: nel tuo progetto, cosa fai? Il modo più
+          onesto di rispondere è guardare dove sta il codice che parla con
+          l'API.
+        </p>
+
+        <p>
+          <strong>Applicazione con un server che rende le pagine.</strong>
+          Sessione con cookie <code>HttpOnly</code>, e via. È la scelta più
+          semplice, più difficile da sbagliare e più facile da revocare. Non ti
+          serve un token: hai un server, tienici lo stato.
+        </p>
+
+        <p>
+          <strong>API per client di cui non controlli il browser</strong> — app
+          mobile, servizi fra loro, integrazioni di terzi. Token, con Bearer
+          nell'header <code>Authorization</code>. Qui il cookie non c'è proprio,
+          e i vantaggi del token sono reali.
+        </p>
+
+        <p>
+          <strong>SPA con un backend proprio.</strong> È il caso interessante,
+          quello dove per dieci anni la risposta di default è stata «token in
+          localStorage», e dove il consenso si è ribaltato. Il draft IETF
+          <em>OAuth 2.0 for Browser-Based Applications</em> — arrivato nel 2026
+          alla ventiseiesima revisione — elenca tre architetture
+          <strong>in ordine decrescente di sicurezza</strong>, e quella
+          raccomandata è il <dfn>BFF</dfn>, Backend-For-Frontend: un componente
+          server che appartiene al frontend, fa lui da client OAuth
+          confidenziale, esegue il flusso,
+          <strong>tiene i token dalla sua parte</strong> e al browser dà
+          soltanto un cookie di sessione. Le chiamate all'API passano da lui,
+          che ci attacca l'access token per conto suo.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>Compromesso <span class="titolo">Adottare un BFF</span></h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Nel browser non c'è alcun token da rubare: un XSS non porta
+                  via niente di esportabile
+                </li>
+                <li>
+                  Il client torna confidenziale, quindi può avere un vero
+                  segreto e usare i flussi più robusti
+                </li>
+                <li>Revoca immediata: è di nuovo una sessione lato server</li>
+                <li>Il refresh dei token sparisce dal codice del frontend</li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Un componente in più da distribuire, monitorare e tenere
+                  disponibile
+                </li>
+                <li>
+                  Torna lo stato di sessione, con tutte le sue implicazioni di
+                  scala
+                </li>
+                <li>Un salto di rete in più su ogni chiamata all'API</li>
+                <li>
+                  Torna CSRF fra i rischi: il cookie va protetto con
+                  <code>SameSite</code> e, se serve, con un token dedicato
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <p>
+          Il filo che tiene insieme tutta la lezione è questo: l'evoluzione non
+          è stata «dai cookie ai token», come racconta la vulgata. È stata una
+          lunga scoperta che
+          <strong>il browser è un posto ostile in cui tenere un segreto</strong
+          >, e che l'unico segreto sicuro nel browser è quello che JavaScript
+          non può leggere. Il cookie <code>HttpOnly</code>, che sembrava roba da
+          anni Novanta, è tornato al centro non per nostalgia ma perché è
+          l'unico contenitore che il browser difende per conto suo.
+        </p>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Tutta questa lezione riguarda il <em>mantenere</em> l'identità, non
+            lo stabilirla. Sul fronte del primo passo — la password — la
+            sostituzione è già in corso: le <dfn>passkey</dfn> (il nome
+            commerciale delle credenziali WebAuthn) rimpiazzano il segreto
+            condiviso con una coppia di chiavi, dove il server conserva solo la
+            pubblica. Non c'è niente da rubare da un database, e il phishing
+            smette di funzionare perché la firma è legata al dominio dal browser
+            stesso. Nel maggio 2026 la FIDO Alliance stimava cinque miliardi di
+            passkey in uso. Ma attenzione:
+            <strong
+              >anche dopo una passkey perfetta, il browser riceve un cookie di
+              sessione</strong
+            >
+            — e tutto quello che hai letto qui continua a valere identico.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            HTTP non ricorda: la prova di identità riparte a ogni richiesta, e
+            le famiglie sono due — un riferimento a uno stato sul server, o
+            un'asserzione firmata che viaggia.
+          </li>
+          <li>
+            Il token firmato compra l'indipendenza dallo stato e la paga in
+            impossibilità di revoca: access token corti e refresh token esistono
+            solo per rendere quel difetto tollerabile.
+          </li>
+          <li>
+            Un refresh token registrato nel database <em>è</em> una sessione: se
+            aggiungi anche una lista di revoca, hai il costo della sessione
+            senza i suoi vantaggi.
+          </li>
+          <li>
+            Dove tieni la prova conta più di com'è fatta: XSS e CSRF sono
+            minacce diverse, e <code>HttpOnly</code> +
+            <code>SameSite</code> neutralizzano per conto tuo quello che in
+            <code>localStorage</code>
+            devi difendere da solo per sempre.
+          </li>
+          <li>
+            OAuth delega autorizzazioni, non autentica. Authorization Code +
+            PKCE è l'unico flusso da usare, e PKCE serve a dimostrare che chi
+            finisce lo scambio è chi lo ha iniziato.
+          </li>
+          <li>
+            L'identità la porta OIDC con l'ID token, e va validata su
+            <code>iss</code>, <code>aud</code> e <code>nonce</code>: usare
+            l'access token come prova di chi sei è il <em>confused deputy</em>,
+            e funziona benissimo fino al giorno in cui qualcuno se ne accorge.
+          </li>
+          <li>
+            Per una SPA la raccomandazione IETF del 2026 è il BFF: i token
+            restano sul server, al browser va solo un cookie di sessione.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >L'handshake che cambia sotto i piedi: TLS 1.3 e la migrazione
+              post-quantistica</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Passkey e WebAuthn: come si sostituisce una password senza
+              sostituirla</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Autorizzazione oltre il login: RBAC, ABAC e chi può fare cosa</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
