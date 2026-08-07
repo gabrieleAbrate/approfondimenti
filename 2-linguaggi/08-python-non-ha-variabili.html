@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Python non ha variabili, ha etichette · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 8,
+        "titolo": "Python non ha variabili, ha etichette",
+        "sottotitolo": "Il modello di esecuzione che spiega tutti gli idiomi, e tutte le trappole",
+        "area": "linguaggi",
+        "tag": ["python", "runtime", "cpython", "linguaggi"],
+        "data": "2026-08-07",
+        "minuti": 18,
+        "sommario": "Un nome in Python non contiene un valore: lo indica. Da questo modello discendono l'argomento di default mutabile, il metodo che si cerca sul tipo e non sull'istanza, la chiusura che cattura la variabile invece del valore, l'import che costa millisecondi a ogni avvio e la GIL che il refcount ha reso necessaria."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* Lo schema nomi → oggetti: il testo dentro l'SVG deve restare
+         leggibile anche a 375px, dove il disegno viene scalato. */
+      .schema-nomi {
+        width: 100%;
+        height: auto;
+      }
+
+      /* La tabella sintassi → dunder ha una colonna di codice stretta e una
+         di prosa larga: senza questo si spartiscono lo spazio a metà. */
+      .tabella--dunder td:first-child,
+      .tabella--dunder td:nth-child(2) {
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Linguaggi ·
+          <span class="numero">Lezione 08</span>
+        </p>
+
+        <h1>Python non ha variabili, ha etichette</h1>
+
+        <p class="sottotitolo">
+          Il modello di esecuzione che spiega tutti gli idiomi, e tutte le
+          trappole
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-08-07">7 agosto 2026</time>
+          <span class="sep">·</span>
+          <span>18 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">python</span>
+          <span class="tag">runtime</span>
+          <span class="tag">cpython</span>
+          <span class="tag">linguaggi</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          Python si impara in un pomeriggio e si fraintende per anni. Il motivo
+          è che la sua sintassi somiglia a quella di linguaggi che funzionano in
+          un altro modo: <code>x = 5</code> sembra Java, <code>x.metodo()</code>
+          sembra Java, e allora il lettore porta con sé un modello mentale che
+          quasi sempre dà la risposta giusta — finché non la dà, e allora sembra
+          magia.
+        </p>
+        <p>
+          Non è magia: è un modello unico e piuttosto piccolo, applicato senza
+          eccezioni.
+          <strong
+            >Ogni cosa è un oggetto sul heap, e un nome è un'etichetta
+            appiccicata a un oggetto, non una scatola che lo contiene.</strong
+          >
+          Da qui discende tutto il resto: perché una lista passata a una
+          funzione torna modificata, perché un argomento di default vale per
+          sempre, perché il metodo si cerca sul tipo e non sull'istanza, perché
+          <code>import</code> costa millisecondi a ogni avvio, perché è esistita
+          la GIL.
+        </p>
+        <p>
+          Questa lezione ricostruisce quel modello dal basso. Alla fine non
+          saprai più cose su Python: saprai <em>una</em> cosa, da cui le altre
+          si deducono.
+        </p>
+      </div>
+
+      <!-- ================= CORPO ================= -->
+      <main class="corpo">
+        <h2>Un nome non è una scatola, è un'etichetta</h2>
+
+        <p>
+          In C o in Java, dichiarare <code>int x = 5</code> riserva dello spazio
+          e ci mette dentro un 5: la variabile <em>è</em> quello spazio.
+          Assegnare <code>y = x</code> copia il contenuto in un secondo spazio,
+          e da quel momento i due vivono vite separate. Il modello è la scatola.
+        </p>
+
+        <p>
+          In Python il 5 esiste già, come oggetto, da qualche parte nella
+          memoria. <code>x = 5</code> non crea spazio per un intero: crea una
+          <em>voce in un dizionario</em> — quello dello spazio dei nomi corrente
+          — che associa la stringa <code>"x"</code> a quell'oggetto. Assegnare
+          non copia mai niente: appiccica una seconda etichetta allo stesso
+          oggetto.
+        </p>
+
+        <figure>
+          <svg
+            class="schema-nomi"
+            viewBox="0 0 460 220"
+            role="img"
+            aria-label="Due nomi, a e b, che puntano allo stesso oggetto lista sul heap; un terzo nome, c, punta a una lista distinta"
+          >
+            <!-- namespace -->
+            <text
+              x="14"
+              y="24"
+              font-family="Inter, sans-serif"
+              font-size="11"
+              font-weight="600"
+              fill="#6B6862"
+            >
+              SPAZIO DEI NOMI
+            </text>
+            <rect
+              x="10"
+              y="34"
+              width="120"
+              height="150"
+              rx="6"
+              fill="none"
+              stroke="#E2DFD8"
+              stroke-width="2"
+            />
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="14"
+              fill="#1B4D6B"
+            >
+              <text x="34" y="66">a</text>
+              <text x="34" y="106">b</text>
+              <text x="34" y="156">c</text>
+            </g>
+
+            <!-- heap -->
+            <text
+              x="250"
+              y="24"
+              font-family="Inter, sans-serif"
+              font-size="11"
+              font-weight="600"
+              fill="#6B6862"
+            >
+              HEAP
+            </text>
+            <rect
+              x="246"
+              y="34"
+              width="200"
+              height="66"
+              rx="6"
+              fill="#F7F5F1"
+              stroke="#1B4D6B"
+              stroke-width="2"
+            />
+            <g font-family="JetBrains Mono, monospace" font-size="12">
+              <text x="260" y="54" fill="#6B6862">tipo: list</text>
+              <text x="260" y="70" fill="#6B6862">refcount: 2</text>
+              <text x="260" y="90" fill="#A8442A">[1, 2, 3]</text>
+            </g>
+
+            <rect
+              x="246"
+              y="122"
+              width="200"
+              height="62"
+              rx="6"
+              fill="#F7F5F1"
+              stroke="#1B4D6B"
+              stroke-width="2"
+            />
+            <g font-family="JetBrains Mono, monospace" font-size="12">
+              <text x="260" y="142" fill="#6B6862">tipo: list</text>
+              <text x="260" y="158" fill="#6B6862">refcount: 1</text>
+              <text x="260" y="176" fill="#A8442A">[1, 2, 3]</text>
+            </g>
+
+            <!-- frecce -->
+            <g stroke="#6B6862" stroke-width="1.5" fill="none">
+              <path d="M 60 61 L 240 61" />
+              <path d="M 60 101 q 60 0 90 -25 T 240 66" />
+              <path d="M 60 151 L 240 151" />
+            </g>
+            <g fill="#6B6862">
+              <path d="M 246 61 l -8 -4 l 0 8 z" />
+              <path d="M 246 64 l -8 -3 l 1 8 z" />
+              <path d="M 246 151 l -8 -4 l 0 8 z" />
+            </g>
+          </svg>
+          <figcaption>
+            <code>a = [1, 2, 3]</code>, poi <code>b = a</code>, poi
+            <code>c = [1, 2, 3]</code>. <code>a</code> e <code>b</code> sono due
+            etichette sullo <em>stesso</em> oggetto — che infatti conta due
+            riferimenti. <code>c</code> indica un oggetto diverso con lo stesso
+            contenuto: <code>a == c</code> è vero, <code>a is c</code> è falso.
+          </figcaption>
+        </figure>
+
+        <p>
+          La conseguenza operativa è che
+          <strong
+            >mutabile e immutabile sono proprietà dell'oggetto, non del
+            nome</strong
+          >. Se l'oggetto è mutabile, chiunque lo indichi vede la modifica; se è
+          immutabile, l'unica cosa che si può fare è
+          <em>staccare l'etichetta e attaccarla altrove</em>. È per questo che
+          due operatori che si scrivono uguale si comportano in modo opposto:
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code>a = [<span class="n">1</span>, <span class="n">2</span>]
+b = a
+a += [<span class="n">3</span>]          <span class="c"># list.__iadd__: MUTA l'oggetto sul posto</span>
+<span class="f">print</span>(b)             <span class="c"># [1, 2, 3]  ← b "vede" il cambiamento</span>
+
+x = <span class="n">1</span>
+y = x
+x += <span class="n">1</span>             <span class="c"># int è immutabile: nessun __iadd__, quindi</span>
+                  <span class="c"># calcola 1+1 e RIATTACCA l'etichetta x al 2</span>
+<span class="f">print</span>(y)             <span class="c"># 1  ← y è ancora sul vecchio oggetto</span></code></pre>
+          <p class="didascalia">
+            Stesso simbolo, due meccaniche diverse. <code>+=</code> chiede
+            all'oggetto se sa mutarsi (<code>__iadd__</code>); se non lo sa,
+            ripiega su <code>a = a + b</code>, che è un riassegnamento.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">L'argomento di default mutabile</span>
+          </h4>
+          <p>
+            È l'errore più famoso di Python, e con il modello a etichette non è
+            più sorprendente:
+            <strong
+              >il valore di default è un oggetto creato una volta sola, quando
+              la funzione viene definita</strong
+            >, e resta appiccicato alla funzione per tutta la sua vita.
+          </p>
+          <div class="codice" data-lang="python">
+            <pre><code><span class="k">def</span> <span class="f">aggiungi</span>(voce, lista=[]):     <span class="c"># ← [] creata QUI, una volta</span>
+    lista.<span class="f">append</span>(voce)
+    <span class="k">return</span> lista
+
+<span class="f">print</span>(<span class="f">aggiungi</span>(<span class="s">"a"</span>))   <span class="c"># ['a']</span>
+<span class="f">print</span>(<span class="f">aggiungi</span>(<span class="s">"b"</span>))   <span class="c"># ['a', 'b']  ← non ['b']</span></code></pre>
+          </div>
+          <p>
+            Il rimedio idiomatico è <code>lista=None</code> e
+            <code>if lista is None: lista = []</code> dentro il corpo: così
+            l'oggetto nuovo nasce a ogni chiamata. E attenzione: il default
+            <em>immutabile</em> (<code>0</code>, <code>""</code>,
+            <code>None</code>, una tupla) è condiviso allo stesso identico modo
+            — semplicemente non se ne accorge nessuno, perché non lo si può
+            modificare.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              ><code>is</code> funziona finché non smette di funzionare</span
+            >
+          </h4>
+          <p>
+            <code>==</code> chiede all'oggetto se è <em>equivalente</em> a un
+            altro; <code>is</code> chiede se è <em>lo stesso oggetto</em>.
+            Confrontare numeri o stringhe con <code>is</code> a volte funziona,
+            per due ragioni entrambe accidentali: CPython tiene precostruiti gli
+            interi da −5 a 256, e il compilatore riusa le costanti identiche
+            dentro lo stesso blocco di codice. Il risultato è che
+            <code>1000 is 1000</code> scritto su una riga dà <code>True</code>,
+            mentre lo stesso confronto fra due valori arrivati da un file dà
+            <code>False</code>. Da 3.8 in poi l'interprete emette un
+            <code>SyntaxWarning</code> proprio per questo. <code>is</code> si
+            usa con <code>None</code>, con i <em>sentinel</em> e quando serve
+            davvero l'identità — mai per confrontare valori.
+          </p>
+        </aside>
+
+        <h2>Tutto è un oggetto, e ogni oggetto porta con sé il suo tipo</h2>
+
+        <p>
+          «Tutto è un oggetto» in molti linguaggi è uno slogan con eccezioni: in
+          Java gli <code>int</code> non lo sono, le classi non lo sono davvero,
+          i metodi non sono valori. In Python la frase è letterale e senza
+          eccezioni. Ogni cosa che puoi nominare — un intero, una funzione, una
+          classe, un modulo, il tipo <code>int</code> stesso — è una struttura
+          sul heap che contiene almeno due campi: un
+          <strong>contatore di riferimenti</strong> e un
+          <strong>puntatore al proprio tipo</strong>.
+        </p>
+
+        <p>
+          Non è una curiosità implementativa: è ciò che rende possibile mezza
+          libreria standard. Se una funzione è un oggetto, la si può mettere in
+          una lista, passarla a un'altra funzione, restituirla, appiccicarci
+          attributi. È da qui che nascono i decoratori, che non sono una feature
+          speciale ma zucchero sintattico per un riassegnamento:
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">def</span> <span class="f">registra</span>(f):
+    <span class="f">print</span>(<span class="s">f"registro {f.__name__}"</span>)
+    <span class="k">return</span> f
+
+<span class="c"># queste due scritture sono la STESSA cosa</span>
+
+<span class="evid">@registra</span>
+<span class="k">def</span> <span class="f">saluta</span>(): ...
+
+<span class="k">def</span> <span class="f">saluta</span>(): ...
+<span class="evid">saluta = <span class="f">registra</span>(saluta)</span></code></pre>
+          <p class="didascalia">
+            Il <code>@</code> non introduce un concetto nuovo: prende la
+            funzione appena definita, la passa a un'altra funzione, e riattacca
+            l'etichetta al risultato. Sapendolo, un decoratore mai visto si
+            legge in dieci secondi.
+          </p>
+        </div>
+
+        <div class="esempio">
+          <p>
+            Lo stesso vale per le classi. <code>class C: ...</code> non è una
+            dichiarazione al compilatore: è un'istruzione che al momento
+            dell'esecuzione costruisce un oggetto di tipo <code>type</code> e lo
+            lega al nome <code>C</code>. Ecco perché puoi definire una classe
+            dentro un <code>if</code>, dentro una funzione, o costruirla a mano
+            con <code>type("C", (Base,), {"x": 1})</code>: sono tutte forme
+            della stessa operazione.
+          </p>
+        </div>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Le <em>annotazioni di tipo</em> (<code>def f(x: int) -&gt; str</code
+            >) non fanno eccezione al modello: sono dati appesi all'oggetto
+            funzione, e <strong>l'interprete non le controlla mai</strong>.
+            Passare una stringa dove è annotato <code>int</code> non produce
+            nessun errore a runtime — il controllo lo fa un programma separato
+            (<code>mypy</code>, <code>pyright</code>) che legge il sorgente, o
+            una libreria che a runtime va a leggersele apposta, come Pydantic.
+            Da Python 3.14 le annotazioni sono per giunta
+            <em>valutate pigramente</em> (PEP 649): il loro contenuto viene
+            calcolato solo se qualcuno lo chiede, il che finalmente permette di
+            annotare un tipo definito più sotto senza virgolette.
+          </p>
+        </aside>
+
+        <h2>Dove Python va davvero a cercare quando scrivi <code>x.y</code></h2>
+
+        <p>
+          Un attributo non è un campo a posizione fissa deciso dal compilatore,
+          come in C o in Java: è una <em>ricerca per nome</em>, fatta a ogni
+          accesso, in un ordine preciso. Semplificando quel tanto che basta,
+          <code>x.y</code> guarda:
+        </p>
+
+        <ol>
+          <li>
+            nel tipo di <code>x</code> e nei suoi antenati (l'ordine è il
+            <dfn>MRO</dfn>, <em>method resolution order</em>), cercando un
+            <em>data descriptor</em> — un oggetto che definisce
+            <code>__set__</code>, come <code>property</code>;
+          </li>
+          <li>nel dizionario dell'istanza, <code>x.__dict__</code>;</li>
+          <li>
+            di nuovo nel tipo e nei suoi antenati, per tutto il resto: metodi,
+            attributi di classe, <em>non-data descriptor</em>;
+          </li>
+          <li>
+            se non ha trovato niente, chiama <code>__getattr__</code> se esiste,
+            altrimenti solleva <code>AttributeError</code>.
+          </li>
+        </ol>
+
+        <p>
+          Questo spiega un'osservazione che confonde chi arriva da Java: i
+          metodi <strong>non stanno nell'oggetto</strong>. Un'istanza appena
+          creata ha un dizionario che contiene solo i suoi dati.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">class</span> <span class="t">Conto</span>:
+    <span class="k">def</span> <span class="f">__init__</span>(self, saldo):
+        self.saldo = saldo
+    <span class="k">def</span> <span class="f">preleva</span>(self, q):
+        self.saldo -= q
+
+c = <span class="t">Conto</span>(<span class="n">100</span>)
+<span class="f">print</span>(c.__dict__)              <span class="c"># {'saldo': 100}  ← solo i dati</span>
+<span class="f">print</span>(<span class="t">Conto</span>.__dict__[<span class="s">'preleva'</span>])  <span class="c"># &lt;function Conto.preleva&gt;</span>
+
+c.preleva(<span class="n">30</span>)                <span class="c"># trovato al passo 3, sul TIPO</span>
+c.saldo = <span class="n">50</span>                  <span class="c"># scritto nel dizionario dell'ISTANZA</span></code></pre>
+        </div>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Il <code>self</code> esplicito non è pedanteria</span
+            >
+          </h4>
+          <p>
+            <code>c.preleva</code> trova sul tipo una normale funzione a due
+            parametri. Che poi <code>c.preleva(30)</code> funzioni con un
+            argomento solo dipende dal fatto che le funzioni sono
+            <em>descriptor</em>: accedute attraverso un'istanza, restituiscono
+            un <dfn>bound method</dfn>, cioè un oggetto che ricorda
+            <code>c</code> e lo passerà come primo argomento. In altre parole
+            <code>c.preleva(30)</code> è <code>Conto.preleva(c, 30)</code> — e
+            quel <code>self</code> nella firma non è una convenzione ridondante
+            che il linguaggio potrebbe togliere: è il parametro vero, che nella
+            chiamata viene riempito da un meccanismo generale, non da una regola
+            speciale sui metodi. Questo è anche il motivo per cui puoi staccare
+            un metodo (<code>f = c.preleva</code>) e passarlo in giro: continua
+            a ricordarsi il suo oggetto.
+          </p>
+        </aside>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo"
+              >Dare a una classe gli <code>__slots__</code></span
+            >
+          </h4>
+          <p>
+            Dichiarando <code>__slots__ = ("saldo",)</code> si dice a Python di
+            non creare il <code>__dict__</code> per istanza e di riservare
+            invece un posto fisso per ciascun attributo dichiarato.
+          </p>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Molta memoria: un dizionario per oggetto pesa, e su milioni di
+                  istanze la differenza è dell'ordine del 40–50%
+                </li>
+                <li>Accesso agli attributi un po' più veloce</li>
+                <li>
+                  Un errore invece di un attributo nuovo quando sbagli a
+                  scriverne il nome
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  La possibilità di aggiungere attributi al volo — che è
+                  talvolta proprio ciò che una libreria di terze parti fa sui
+                  tuoi oggetti
+                </li>
+                <li>
+                  Compatibilità con codice che dà per scontato
+                  <code>__dict__</code>, incluse alcune forme di serializzazione
+                </li>
+                <li>
+                  Regole non ovvie nell'ereditarietà multipla: basta una classe
+                  base senza <code>__slots__</code> perché il dizionario
+                  ricompaia e il guadagno svanisca
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            Regola pratica: gli <code>__slots__</code> si mettono quando un
+            profilo di memoria dice che quelle istanze sono un problema, non
+            «per igiene». È esattamente la stessa disciplina della lezione
+            <a href="../4-sistemi/01-come-mente-un-profiler.html"
+              >Come mente un profiler</a
+            >: prima si misura.
+          </p>
+        </aside>
+
+        <h2>I dunder: protocolli al posto delle interfacce</h2>
+
+        <p>
+          Java dice: se vuoi essere iterabile, <em>dichiara</em> di implementare
+          <code>Iterable</code>. Python dice: se hai un metodo che si chiama
+          <code>__iter__</code>, sei iterabile — non serve dichiarare niente a
+          nessuno. È il <dfn>duck typing</dfn>, ma non nella forma vaga in cui
+          di solito lo si racconta: i punti in cui l'interprete va a cercare un
+          metodo dal nome speciale sono un elenco finito e documentato, e
+          conoscerlo significa saper leggere qualunque classe.
+        </p>
+
+        <div class="tabella tabella--dunder">
+          <p class="didascalia">
+            Che cosa chiama l'interprete dietro alle sintassi più comuni. È la
+            tabella da tenere a mente leggendo una classe che non conosci: i
+            dunder che definisce dicono <em>come si usa</em>.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Se scrivi</th>
+                  <th>Python chiama</th>
+                  <th>Cosa stai dichiarando</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>len(x)</code></td>
+                  <td><code>__len__</code></td>
+                  <td>«Ho una dimensione finita e nota»</td>
+                </tr>
+                <tr>
+                  <td><code>x[k]</code></td>
+                  <td><code>__getitem__</code></td>
+                  <td>«Mi si indicizza, come una lista o un dizionario»</td>
+                </tr>
+                <tr>
+                  <td><code>for i in x</code></td>
+                  <td><code>__iter__</code></td>
+                  <td>«So produrre i miei elementi uno alla volta»</td>
+                </tr>
+                <tr>
+                  <td><code>k in x</code></td>
+                  <td><code>__contains__</code></td>
+                  <td>«So dire se contengo qualcosa, in fretta»</td>
+                </tr>
+                <tr>
+                  <td><code>x + y</code></td>
+                  <td><code>__add__</code>, poi <code>__radd__</code> su y</td>
+                  <td>«Sommarmi ha senso»</td>
+                </tr>
+                <tr>
+                  <td><code>x == y</code></td>
+                  <td><code>__eq__</code></td>
+                  <td>«So dire quando due di me sono equivalenti»</td>
+                </tr>
+                <tr>
+                  <td><code>with x:</code></td>
+                  <td><code>__enter__</code> / <code>__exit__</code></td>
+                  <td>
+                    «Ho una risorsa da aprire e da chiudere comunque vada»
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>x(…)</code></td>
+                  <td><code>__call__</code></td>
+                  <td>«Mi si chiama come una funzione»</td>
+                </tr>
+                <tr>
+                  <td><code>f"{x}"</code></td>
+                  <td><code>__format__</code> / <code>__str__</code></td>
+                  <td>«So mostrarmi a un essere umano»</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          La forza del meccanismo è che i protocolli si compongono. Due metodi
+          soli bastano perché una classe qualunque diventi a tutti gli effetti
+          una sequenza:
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code><span class="k">class</span> <span class="t">Mazzo</span>:
+    <span class="k">def</span> <span class="f">__init__</span>(self, carte):
+        self._c = <span class="f">list</span>(carte)
+    <span class="k">def</span> <span class="f">__len__</span>(self):
+        <span class="k">return</span> <span class="f">len</span>(self._c)
+    <span class="k">def</span> <span class="f">__getitem__</span>(self, i):
+        <span class="k">return</span> self._c[i]
+
+m = <span class="t">Mazzo</span>(<span class="s">"ABCD"</span>)
+<span class="f">len</span>(m)                <span class="c"># 4</span>
+m[<span class="n">1</span>]                 <span class="c"># 'B'</span>
+<span class="s">"C"</span> <span class="k">in</span> m              <span class="c"># True   ← senza aver scritto __contains__</span>
+[c <span class="k">for</span> c <span class="k">in</span> m]        <span class="c"># ['A','B','C','D']  ← senza __iter__</span>
+<span class="f">list</span>(<span class="f">reversed</span>(m))     <span class="c"># ['D','C','B','A']  ← senza __reversed__</span></code></pre>
+          <p class="didascalia">
+            Gli ultimi tre funzionano perché l'interprete, non trovando il
+            protocollo specifico, ripiega su
+            <code>__getitem__</code> chiamandolo con 0, 1, 2… finché non arriva
+            un <code>IndexError</code>. È l'antico protocollo di iterazione,
+            tenuto in vita per compatibilità: un ottimo esempio del fatto che
+            «pythonico» significa
+            <em>implementa il minimo, ottieni il resto</em>.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >I dunder si cercano sul tipo, non sull'istanza</span
+            >
+          </h4>
+          <p>
+            Per le sintassi speciali, l'interprete salta il dizionario
+            dell'istanza e va dritto al tipo. Quindi questo <em>non</em>
+            funziona:
+          </p>
+          <div class="codice" data-lang="python">
+            <pre><code>x = <span class="t">Mazzo</span>(<span class="s">"AB"</span>)
+x.__len__ = <span class="k">lambda</span>: <span class="n">99</span>
+<span class="f">len</span>(x)          <span class="c"># 2, non 99</span>
+x.<span class="f">__len__</span>()     <span class="c"># 99 — la chiamata esplicita invece lo trova</span></code></pre>
+          </div>
+          <p>
+            Non è un capriccio: è ciò che permette all'interprete di
+            <em>specializzare</em> le operazioni più frequenti. Se
+            <code>len()</code> dovesse consultare il dizionario di ogni istanza
+            prima di arrendersi al tipo, ogni ciclo pagherebbe una ricerca in
+            più. La stessa regola vale per il <code>with</code>, per gli
+            operatori e per l'iterazione: se stai <em>monkey-patchando</em> un
+            comportamento, va patchato il tipo.
+          </p>
+        </aside>
+
+        <h2>Gli spazi dei nomi, e la chiusura che cattura la variabile</h2>
+
+        <p>
+          Se i nomi vivono in dizionari, la domanda «quale dizionario?» diventa
+          centrale. Python risponde con la regola <dfn>LEGB</dfn>: si cerca
+          nell'ambito <strong>L</strong>ocale, poi in quello
+          <strong>E</strong>nclosing (le funzioni che contengono questa), poi in
+          quello <strong>G</strong>lobale del modulo, infine fra i
+          <strong>B</strong>uilt-in. Fin qui nessuna sorpresa. La sorpresa è
+          <em>quando</em> viene deciso:
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code>n = <span class="n">10</span>
+
+<span class="k">def</span> <span class="f">f</span>():
+    <span class="f">print</span>(n)      <span class="c"># UnboundLocalError!</span>
+    n = <span class="n">5</span>          <span class="c"># ← è questa riga a causare l'errore sopra</span></code></pre>
+          <p class="didascalia">
+            Il compilatore analizza l'intero corpo <em>prima</em> di eseguirlo:
+            trovando un assegnamento a <code>n</code>, marchia
+            <code>n</code> come locale per tutta la funzione, riga 1 compresa.
+            Non è un errore di ordine: è una decisione presa a tempo di
+            compilazione. Per scrivere sul nome esterno servono
+            <code>global</code> o <code>nonlocal</code>, che sono dichiarazioni
+            al compilatore, non istruzioni.
+          </p>
+        </div>
+
+        <p>
+          Il secondo effetto è più insidioso, e discende ancora dalle etichette:
+          <strong
+            >una chiusura non cattura il valore, cattura la variabile.</strong
+          >
+          Python conserva un riferimento alla <em>cella</em> che contiene il
+          nome, non una copia di ciò che il nome indicava al momento della
+          definizione.
+        </p>
+
+        <div class="codice" data-lang="python">
+          <pre><code>f = [<span class="k">lambda</span>: i <span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="n">3</span>)]
+[g() <span class="k">for</span> g <span class="k">in</span> f]        <span class="c"># [2, 2, 2]  ← non [0, 1, 2]</span>
+
+<span class="c"># il rimedio: legare il valore al momento della definizione,</span>
+<span class="c"># cioè trasformarlo in un argomento di default</span>
+<span class="evid">f = [<span class="k">lambda</span> i=i: i <span class="k">for</span> i <span class="k">in</span> <span class="f">range</span>(<span class="n">3</span>)]</span>
+[g() <span class="k">for</span> g <span class="k">in</span> f]        <span class="c"># [0, 1, 2]</span></code></pre>
+          <p class="didascalia">
+            Tutte e tre le lambda condividono la stessa <code>i</code>, che alla
+            fine del ciclo vale 2. Nota l'ironia: il rimedio sfrutta di
+            proposito la stessa meccanica che nella prima trappola era il
+            problema — il default valutato una volta, alla definizione.
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Dove questo morde davvero</span>
+          </h4>
+          <p>
+            Nei callback registrati dentro un ciclo — pulsanti di
+            un'interfaccia, handler di eventi, task passati a un executor. Tutti
+            i pulsanti finiscono per fare la stessa cosa, quella dell'ultimo
+            giro, e il bug si presenta come «funziona solo l'ultimo elemento».
+            Se leggi quella frase in una segnalazione, la chiusura è il primo
+            posto dove guardare. Vale identico in JavaScript con
+            <code>var</code>: è proprio per chiudere questa classe di bug che
+            <code>let</code> è stato definito con un binding nuovo per ogni
+            iterazione.
+          </p>
+        </aside>
+
+        <h2><code>import</code> è un'istruzione, non una dichiarazione</h2>
+
+        <p>
+          In Java <code>import</code> è pura risoluzione di nomi a tempo di
+          compilazione: a runtime non esiste più. In Python è un'istruzione
+          eseguibile come le altre, e quando parte fa tre cose: cerca il file,
+          <strong
+            >esegue dall'inizio alla fine tutto il codice che contiene</strong
+          >, e lega il modulo risultante — che è un oggetto, con il suo
+          <code>__dict__</code> — a un nome nello spazio corrente. Il risultato
+          finisce in <code>sys.modules</code>, e dal secondo import in poi si
+          paga solo una ricerca in un dizionario.
+        </p>
+
+        <p>
+          Da questa singola frase discendono quattro cose che sembrano
+          scollegate.
+        </p>
+
+        <div class="esempio">
+          <p>
+            <strong>Uno.</strong> Il codice al livello superiore di un modulo
+            gira all'import. È per questo che esiste
+            <code>if __name__ == "__main__":</code> — non è un rituale
+            d'apertura, è il modo per distinguere «mi stanno eseguendo» da «mi
+            stanno importando», visto che nel secondo caso quel codice
+            partirebbe comunque.
+          </p>
+          <p>
+            <strong>Due.</strong> Gli import circolari non falliscono per una
+            regola contro la circolarità, ma perché <code>a</code> importa
+            <code>b</code> che importa <code>a</code>, trova in
+            <code>sys.modules</code> un <code>a</code> a metà esecuzione, e ne
+            legge un nome che non è stato ancora definito.
+          </p>
+          <p>
+            <strong>Tre.</strong> Un modulo importato due volte non viene
+            eseguito due volte: è la ragione per cui il modulo è, di fatto,
+            l'implementazione più naturale di un singleton in Python.
+          </p>
+          <p>
+            <strong>Quattro.</strong> <em>Ogni import costa, a ogni avvio.</em>
+          </p>
+        </div>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Perché uno strumento da riga di comando mette gli import dentro
+              le funzioni</span
+            >
+          </h4>
+          <p>
+            Un processo che vive per giorni paga i suoi import una volta e non
+            ci pensa più. Un comando da terminale, invece, viene lanciato decine
+            di volte al giorno e paga <em>tutto</em> a ogni invocazione: se ha
+            un budget di 200 ms percepiti, l'avvio nudo dell'interprete se ne
+            prende già una ventina, e una sola libreria pesante importata in
+            cima al file può costarne altri cento — anche per i comandi che non
+            la useranno mai.
+          </p>
+          <p>
+            Da qui l'idioma:
+            <strong
+              >in cima al file ciò che serve quasi sempre, dentro la funzione
+              ciò che serve a un comando solo</strong
+            >
+            (l'import ripetuto è gratis, grazie a <code>sys.modules</code>). Non
+            è però una regola da applicare ovunque: un import nascosto in una
+            funzione sottrae la dipendenza all'intestazione del file, dove un
+            lettore la cerca, e sposta l'eventuale
+            <code>ModuleNotFoundError</code> da «all'avvio» a «a metà di
+            un'operazione». Si misura prima, con
+            <code>python -X importtime</code>, e si sposta solo ciò che pesa.
+          </p>
+        </aside>
+
+        <h2>Chi libera la memoria — e perché è nata la GIL</h2>
+
+        <p>
+          Il campo <em>refcount</em> nell'intestazione di ogni oggetto non era
+          un dettaglio del disegno: è il cuore della gestione della memoria in
+          CPython. Ogni volta che un nome viene legato a un oggetto il contatore
+          sale, ogni volta che un nome sparisce o viene riassegnato scende, e
+          allo zero l'oggetto viene distrutto <em>immediatamente</em>.
+        </p>
+
+        <p>
+          È un compromesso preciso, e va confrontato con la scelta opposta —
+          quella di Java o di Go, dove un garbage collector passa ogni tanto a
+          raccogliere ciò che non è più raggiungibile.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo"
+              >Contare i riferimenti invece di tracciare la
+              raggiungibilità</span
+            >
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Distruzione <strong>deterministica</strong>: un file esce
+                  dall'ambito e si chiude subito, senza attendere una passata di
+                  GC
+                </li>
+                <li>
+                  Nessuna pausa lunga e imprevedibile: il costo è spalmato
+                  uniformemente sull'esecuzione
+                </li>
+                <li>Implementazione semplice, memoria restituita presto</li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Un po' di lavoro <em>a ogni assegnamento</em>: incrementare e
+                  decrementare non è gratis
+                </li>
+                <li>
+                  I <strong>cicli</strong> non si liberano mai da soli — servono
+                  comunque un collector generazionale in più e il modulo
+                  <code>gc</code>
+                </li>
+                <li>
+                  Con più thread, ogni contatore diventa una risorsa condivisa
+                  da proteggere: è
+                  <strong>la ragione storica della GIL</strong>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <p>
+          L'ultimo punto merita di essere svolto, perché è la risposta alla
+          domanda che tutti fanno su Python. Se due thread modificano il
+          refcount dello stesso oggetto senza sincronizzarsi, il contatore si
+          corrompe e l'oggetto viene liberato mentre è ancora in uso: un crash.
+          Mettere un lock atomico su ogni oggetto costerebbe carissimo — sono
+          milioni di operazioni al secondo. La scelta storica fu la più
+          economica: <strong>un lucchetto solo per tutto l'interprete</strong>,
+          la <dfn>Global Interpreter Lock</dfn>, che garantisce che un solo
+          thread per volta esegua bytecode.
+        </p>
+
+        <p>
+          Il che spiega anche l'unica cosa da ricordare in pratica: i thread in
+          Python <em>servono</em> eccome, ma per l'attesa (rete, disco), perché
+          la GIL viene rilasciata durante le chiamate di sistema. Per il calcolo
+          puro non servono a niente, e si usano i processi.
+        </p>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            La GIL è del 1992, di un'epoca in cui una macchina aveva un
+            processore e il problema non esisteva. Toglierla è stato tentato più
+            volte — nel 1999 Greg Stein ci riuscì, ma il codice a thread singolo
+            rallentava del 40%, e nessuno l'avrebbe accettato. Ci sono voluti
+            venticinque anni: PEP 703 ha ottenuto l'approvazione nel 2023, la
+            build <em>free-threaded</em> è comparsa sperimentale in 3.13, e con
+            <strong>Python 3.14 (2025) è ufficialmente supportata</strong> — PEP
+            779 — con una penalità sul codice a thread singolo scesa al 5–10%.
+            Resta una build separata, non ancora il Python che trovi installato
+            di default: la storia dice che il conto vero di una scelta di
+            progetto si paga decenni dopo, e a rate.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">«La GIL rende Python thread-safe»</span>
+          </h4>
+          <p>
+            No. La GIL protegge le strutture interne dell'interprete, non la
+            logica del tuo programma. <code>contatore += 1</code> resta tre
+            operazioni distinte — leggi, somma, riscrivi — e due thread possono
+            benissimo interfogliarsi fra la prima e la terza, perdendo un
+            incremento. I lock servono in Python esattamente come altrove; la
+            GIL rende solo il bug più raro, e quindi più difficile da
+            riprodurre. Che è peggio.
+          </p>
+        </aside>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Un nome è una voce in un dizionario che indica un oggetto sul heap:
+            l'assegnamento non copia mai niente, sposta un'etichetta.
+          </li>
+          <li>
+            Mutabile e immutabile sono proprietà dell'<em>oggetto</em>. Da qui
+            l'argomento di default condiviso, l'aliasing e il diverso
+            comportamento di <code>+=</code>.
+          </li>
+          <li>
+            <code>x.y</code> è una ricerca per nome fatta a runtime: prima i
+            data descriptor sul tipo, poi il dizionario dell'istanza, poi il
+            resto del tipo e dei suoi antenati. I metodi stanno sul tipo, e
+            <code>self</code> è il parametro che il protocollo dei descriptor
+            riempie.
+          </li>
+          <li>
+            I dunder sono protocolli, non interfacce: si implementa il minimo e
+            si ottiene il resto. Ma l'interprete li cerca <em>sul tipo</em>, mai
+            sull'istanza.
+          </li>
+          <li>
+            Una chiusura cattura la variabile, non il valore — e un assegnamento
+            in qualunque punto di una funzione rende quel nome locale
+            dappertutto, già a tempo di compilazione.
+          </li>
+          <li>
+            <code>import</code> esegue il modulo: da qui
+            <code>if __name__ == "__main__"</code>, gli import circolari, il
+            modulo-singleton e il costo all'avvio di ogni riga in cima al file.
+          </li>
+          <li>
+            Il conteggio dei riferimenti dà distruzione deterministica ma non
+            libera i cicli, e ha reso necessaria la GIL — che dal 3.14 ha
+            finalmente un'alternativa ufficialmente supportata.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="03-la-funzione-colorata.html"
+              >La funzione colorata — cosa succede quando a questo modello si
+              aggiunge <code>async</code></a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Come si prepara un progetto prima di scrivere la prima riga —
+              <code>pyproject.toml</code>, ambienti virtuali e il dibattito su
+              <code>uv</code></a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Leggere un linguaggio che non conosci — lo stesso esercizio di
+              questa lezione, applicato a Go, Rust e Kotlin</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+  </body>
+</html>
