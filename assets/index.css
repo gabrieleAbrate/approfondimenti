@@ -64,6 +64,72 @@ body {
   margin: var(--s3) 0 var(--s5);
 }
 
+/* Il pannello dei filtri, riga tutta sua sotto la ricerca. È un <details>:
+   l'apertura la gestisce il browser, senza una riga di JavaScript. */
+.gruppi {
+  flex: 1 1 100%;
+}
+
+.apri-filtri {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 5px 14px 5px 11px;
+  border: 1px solid var(--filo);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--testo-tenue);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* Via il triangolo che il browser disegna da sé: Firefox come marcatore di
+     lista, Safari con uno pseudo-elemento suo. Al suo posto il nostro, che
+     ruota invece di cambiare segno. */
+  list-style: none;
+}
+.apri-filtri::-webkit-details-marker {
+  display: none;
+}
+.apri-filtri::before {
+  content: "▸";
+  display: inline-block;
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+.gruppi[open] > .apri-filtri::before {
+  transform: rotate(90deg);
+}
+@media (hover: hover) {
+  .apri-filtri:hover {
+    border-color: var(--accento);
+    color: var(--accento);
+  }
+}
+.apri-filtri:focus-visible {
+  outline: 2px solid var(--accento-tenue);
+}
+
+/* Che cosa stai filtrando, mentre il pannello è chiuso: senza, una collana
+   filtrata sembrerebbe una collana con poche lezioni. Lo scrive il
+   JavaScript, e resta vuoto finché non scegli qualcosa. */
+.riassunto {
+  color: var(--accento);
+}
+.riassunto:empty,
+.gruppi[open] .riassunto {
+  display: none;
+}
+
+.gruppi-corpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
 .pillole {
   display: flex;
   flex-wrap: wrap;
@@ -163,6 +229,12 @@ body {
 }
 
 .lezioni {
+  /* Due toni neutri, presi dal colore del testo e non dall'accento: i tag
+     dentro la riga sono già azzurrini, e un fondo azzurrino se li mangerebbe.
+     Sono più marcati del vecchio --fondo-2, che sul bianco tiepido della
+     collana era una differenza che si vedeva solo cercandola. */
+  --riga-viva: color-mix(in srgb, var(--testo) 6%, var(--fondo));
+  --riga-premuta: color-mix(in srgb, var(--testo) 11%, var(--fondo));
   list-style: none;
   margin: 0;
   padding: 0;
@@ -176,6 +248,10 @@ body {
   align-items: center;
   margin: 0;
   border-bottom: 1px solid var(--filo);
+  /* `isolation` tiene lo sfondo qui sotto dentro la riga: senza, lo `z-index`
+     negativo dello pseudo-elemento lo farebbe sprofondare dietro la pagina. */
+  position: relative;
+  isolation: isolate;
 }
 .lezione:first-child {
   border-top: 1px solid var(--filo);
@@ -185,9 +261,40 @@ body {
 .lezione[hidden] {
   display: none;
 }
-/* L'evidenziazione sta sul <li>, così arriva fino in fondo alla spunta. */
-.lezione:hover {
-  background: var(--fondo-2);
+
+/* Lo sfondo della riga è uno pseudo-elemento, non il fondo del <li>, per una
+   ragione sola: sconfina di --s2 su ogni lato, cioè esattamente il margine che
+   <body> tiene ai bordi. Sul telefono la banda arriva così al bordo dello
+   schermo, invece di lasciare due strisce bianche che restavano dell'altro
+   colore mentre tutto il resto si accendeva.
+
+   I fili di separazione, invece, restano larghi quanto il testo: allineati
+   alla riga della testata e a quella del piede. */
+.lezione::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(var(--s2) * -1);
+  transition: background-color 0.15s;
+}
+
+/* Solo dove il puntatore esiste davvero: su un telefono `:hover` resta
+   appiccicato dopo il tocco, e la riga toccata rimarrebbe accesa. */
+@media (hover: hover) {
+  .lezione:hover::before {
+    background: var(--riga-viva);
+  }
+}
+/* Il tocco vale su tutta la riga, spunta compresa: `:active` risale dal figlio
+   premuto al <li>, e la banda si accende tutta insieme. */
+.lezione:active::before {
+  background: var(--riga-premuta);
+}
+/* L'alone che il browser disegna da solo sul tocco coprirebbe il link ma non
+   il bottone accanto: mezza riga di un colore e mezza di un altro. */
+.riga,
+.spunta {
+  -webkit-tap-highlight-color: transparent;
 }
 
 .riga {
@@ -200,15 +307,20 @@ body {
   color: inherit;
   text-decoration: none;
 }
-/* Il fondo dell'hover lo mette il <li>, così copre anche la spunta. Qui va
-   spento quello che il foglio comune dà a ogni link, altrimenti la riga si
-   spacca in due: azzurrino sul titolo, grigio sotto il bottone. */
+/* Il fondo dell'evidenziazione lo mette lo pseudo-elemento del <li>, che
+   copre anche la spunta. Qui va spento quello che il foglio comune dà a ogni
+   link, altrimenti la riga si spacca in due: azzurrino sul titolo, grigio
+   sotto il bottone. */
 .riga:hover {
   background: transparent;
   border: 0;
 }
-.riga:hover .titolo {
-  color: var(--accento);
+/* Come la banda: sul telefono un titolo rimasto azzurro dopo il tocco è
+   l'altra metà dello stesso disallineamento. */
+@media (hover: hover) {
+  .riga:hover .titolo {
+    color: var(--accento);
+  }
 }
 
 .riga .numero {
@@ -341,8 +453,10 @@ body {
   opacity: 0.72;
 }
 
-/* Da rileggere: un filo di colore sul fianco, visibile anche di sfuggita. */
-.lezione[data-stato="rileggere"] {
+/* Da rileggere: un filo di colore sul fianco, visibile anche di sfuggita.
+   Sta sullo stesso pseudo-elemento dello sfondo, così parte dal suo bordo e
+   non da quello del testo: i due si accendono sulla stessa linea. */
+.lezione[data-stato="rileggere"]::before {
   box-shadow: inset 3px 0 0 var(--attenzione);
 }
 
@@ -451,5 +565,26 @@ body {
   }
   .spunta {
     margin-top: 4px;
+  }
+}
+
+/* Sotto i 480px ogni pixel prima della prima lezione è un pixel di scorrimento
+   in più: la testata resta riconoscibile ma smette di occupare mezzo schermo. */
+@media (max-width: 480px) {
+  .intestazione {
+    padding-top: var(--s4);
+  }
+  .intestazione h1 {
+    font-size: 30px;
+  }
+  .intestazione .dichiarazione {
+    margin-top: var(--s1);
+    font-size: 16px;
+  }
+  .intestazione .conteggio {
+    margin-top: var(--s2);
+  }
+  .filtri {
+    margin: var(--s2) 0 var(--s3);
   }
 }

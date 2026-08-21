@@ -32,50 +32,62 @@
           aria-label="Cerca fra le lezioni"
         />
 
-        <div class="pillole pillole--area">
-          <button class="pillola" data-area="tutte" aria-pressed="true">
-            tutte
-          </button>
-          <button class="pillola" data-area="fondamenti" aria-pressed="false">
-            fondamenti
-          </button>
-          <button class="pillola" data-area="linguaggi" aria-pressed="false">
-            linguaggi
-          </button>
-          <button class="pillola" data-area="ingegneria" aria-pressed="false">
-            ingegneria
-          </button>
-          <button class="pillola" data-area="sistemi" aria-pressed="false">
-            sistemi
-          </button>
-          <button
-            class="pillola"
-            data-area="dati-sicurezza"
-            aria-pressed="false"
-          >
-            dati e sicurezza
-          </button>
-          <button class="pillola" data-area="mestiere" aria-pressed="false">
-            mestiere
-          </button>
-        </div>
+        <!-- I filtri stanno dietro un <details>: aprendo la pagina sul telefono
+             occupavano quasi uno schermo, e nove volte su dieci si apre
+             l'indice per leggere, non per cercare. Chiuderli sullo schermo
+             stretto è l'unica cosa che fa il JavaScript — senza di lui il
+             pannello resta aperto, cioè com'era prima. -->
+        <details class="gruppi" open>
+          <summary class="apri-filtri">
+            filtri<span class="riassunto"></span>
+          </summary>
+          <div class="gruppi-corpo">
+            <div class="pillole pillole--area">
+              <button class="pillola" data-area="tutte" aria-pressed="true">
+                tutte
+              </button>
+              <button class="pillola" data-area="fondamenti" aria-pressed="false">
+                fondamenti
+              </button>
+              <button class="pillola" data-area="linguaggi" aria-pressed="false">
+                linguaggi
+              </button>
+              <button class="pillola" data-area="ingegneria" aria-pressed="false">
+                ingegneria
+              </button>
+              <button class="pillola" data-area="sistemi" aria-pressed="false">
+                sistemi
+              </button>
+              <button
+                class="pillola"
+                data-area="dati-sicurezza"
+                aria-pressed="false"
+              >
+                dati e sicurezza
+              </button>
+              <button class="pillola" data-area="mestiere" aria-pressed="false">
+                mestiere
+              </button>
+            </div>
 
-        <!-- Il segno di lettura: vive nel browser, quindi è per dispositivo.
-             Senza JavaScript queste pillole restano inerti come le altre. -->
-        <div class="pillole pillole--stato">
-          <button class="pillola" data-stato="tutte" aria-pressed="true">
-            tutte
-          </button>
-          <button class="pillola" data-stato="da-leggere" aria-pressed="false">
-            da leggere
-          </button>
-          <button class="pillola" data-stato="letta" aria-pressed="false">
-            lette
-          </button>
-          <button class="pillola" data-stato="rileggere" aria-pressed="false">
-            da rileggere
-          </button>
-        </div>
+            <!-- Il segno di lettura: vive nel browser, quindi è per dispositivo.
+                 Senza JavaScript queste pillole restano inerti come le altre. -->
+            <div class="pillole pillole--stato">
+              <button class="pillola" data-stato="tutte" aria-pressed="true">
+                tutte
+              </button>
+              <button class="pillola" data-stato="da-leggere" aria-pressed="false">
+                da leggere
+              </button>
+              <button class="pillola" data-stato="letta" aria-pressed="false">
+                lette
+              </button>
+              <button class="pillola" data-stato="rileggere" aria-pressed="false">
+                da rileggere
+              </button>
+            </div>
+          </div>
+        </details>
       </div>
 
       <!-- ======================= ELENCO =======================

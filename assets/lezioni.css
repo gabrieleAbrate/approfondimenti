@@ -983,14 +983,22 @@ blockquote cite {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.15s,
     border-color 0.15s,
     color 0.15s;
 }
-.segno-bottone:hover {
-  border-color: var(--accento);
-  color: var(--accento);
+/* Col dito il bottone cambia già etichetta quando lo premi: l'hover serve
+   solo al puntatore, e se restasse acceso direbbe una cosa non vera. */
+@media (hover: hover) {
+  .segno-bottone:hover {
+    border-color: var(--accento);
+    color: var(--accento);
+  }
+}
+.segno-bottone:active {
+  background: var(--fondo-2);
 }
 .segno-bottone[aria-pressed="true"] {
   background: var(--conferma-tenue);

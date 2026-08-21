@@ -16,6 +16,15 @@
   const conteggio = document.getElementById("conteggio");
   const nessunRisultato = document.querySelector(".vuoto--ricerca");
   const azzera = document.querySelector(".azzera");
+  const gruppi = document.querySelector(".gruppi");
+  const riassunto = document.querySelector(".riassunto");
+
+  /* L'etichetta di ogni pillola, presa adesso: fra poco quelle di stato si
+     ritrovano un conteggio attaccato accanto, e `textContent` direbbe
+     «da leggere9». Serve al riassunto del pannello chiuso. */
+  const etichette = new Map(
+    [...pillole, ...pilloleStato].map((p) => [p, p.textContent.trim()]),
+  );
 
   /* Il testo su cui si cerca viene indicizzato una volta sola, all'avvio:
      titolo, sommario, tag e area, senza accenti e in minuscolo, così
@@ -44,8 +53,13 @@
       .trim();
   }
 
+  const premuta = (bottoni) =>
+    bottoni.find((p) => p.getAttribute("aria-pressed") === "true");
+
   let area = "tutte";
   let stato = "tutte";
+  let pillolaArea = premuta(pillole);
+  let pillolaStato = premuta(pilloleStato);
 
   /* --- Il segno ----------------------------------------------------------- */
 
@@ -166,6 +180,15 @@
         visibili + (visibili === 1 ? " lezione" : " lezioni");
     }
 
+    /* Col pannello chiuso il riassunto è l'unico posto dove si vede che un
+       filtro è acceso: la ricerca ce l'ha il suo campo, questi no. */
+    if (riassunto) {
+      const scelte = [];
+      if (area !== "tutte") scelte.push(etichette.get(pillolaArea));
+      if (stato !== "tutte") scelte.push(etichette.get(pillolaStato));
+      riassunto.textContent = scelte.length ? `· ${scelte.join(" · ")}` : "";
+    }
+
     if (nessunRisultato) {
       /* Il messaggio compare solo se la collana non è vuota in partenza:
          a zero lezioni parla già l'altro messaggio. */
@@ -191,10 +214,20 @@
 
   gruppo(pillole, (p) => {
     area = p.dataset.area;
+    pillolaArea = p;
   });
   gruppo(pilloleStato, (p) => {
     stato = p.dataset.stato;
+    pillolaStato = p;
   });
+
+  /* Nell'HTML il pannello è aperto, ed è così che resta senza JavaScript.
+     Sullo schermo stretto lo chiudiamo qui: aprendo l'indice dal telefono i
+     filtri coprivano quasi tutto, e nove volte su dieci lo si apre per
+     leggere. La soglia è la stessa del foglio di stile. */
+  if (gruppi && window.matchMedia("(max-width: 720px)").matches) {
+    gruppi.open = false;
+  }
 
   if (ricerca) {
     ricerca.addEventListener("input", applica);
