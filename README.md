@@ -8,7 +8,7 @@ Sono pagine HTML statiche, pensate per una lettura di un quarto d'ora: niente fr
 
 Apri `index.html` — è l'indice della collana, raggruppato per area, con filtri e ricerca. Le lezioni sono nelle sei cartelle numerate: `1-fondamenti`, `2-linguaggi`, `3-ingegneria`, `4-sistemi`, `5-dati-sicurezza`, `6-mestiere`.
 
-Ogni lezione si può segnare come **letta** o **da rileggere**, dai bottoni in fondo alla pagina o dalla spunta sulla riga dell'indice; le pillole in cima filtrano anche per stato. Il segno vive nel browser che stai usando, quindi telefono e computer tengono liste separate: senza un server non c'è dove metterlo in comune. «Azzera i segni», in fondo all'indice, dimentica tutto.
+Ogni lezione si può segnare come **letta** o **da rileggere**, dai bottoni in fondo alla pagina o dalla spunta sulla riga dell'indice; il pannello «filtri», in cima, filtra anche per stato — e «lette» comprende anche quelle da rileggere, che restano lezioni che hai già letto. Il segno vive nel browser che stai usando, quindi telefono e computer tengono liste separate: senza un server non c'è dove metterlo in comune. «Azzera i segni», in fondo all'indice, dimentica tutto.
 
 ## Com'è fatto
 
