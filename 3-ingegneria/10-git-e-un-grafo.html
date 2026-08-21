@@ -1,0 +1,1689 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Git non è una macchina del tempo, è un grafo · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 10,
+        "titolo": "Git non è una macchina del tempo, è un grafo",
+        "sottotitolo": "Il modello sotto i comandi, e i comandi che servono in squadra",
+        "area": "ingegneria",
+        "tag": ["git", "versioning", "collaborazione", "tool", "mestiere"],
+        "data": "2026-08-21",
+        "minuti": 26,
+        "sommario": "Git è un grafo di fotografie immutabili più delle etichette che ci puntano: visto così, rebase smette di fare paura e reflog diventa una rete di sicurezza. I tre alberi che spiegano reset, il set di comandi che serve davvero in squadra, l'indagine con bisect e pickaxe, e come si scrive una storia che qualcuno riuscirà a leggere."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — solo per questa pagina. */
+
+      /* La scala del pericolo: tre gradini di comandi, dal sicuro al
+         distruttivo. Serve solo qui, dove il punto è sapere prima di premere
+         Invio quale gradino si sta calpestando. */
+      .scala {
+        margin: var(--s5) 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .scala .gradino {
+        display: grid;
+        grid-template-columns: 9rem 1fr;
+        gap: 0.75rem;
+        align-items: baseline;
+        padding: 0.7rem 0.9rem;
+        background: var(--fondo-2);
+        border-left: 4px solid var(--filo);
+        font-size: var(--t-piccolo);
+      }
+      .scala .gradino .livello {
+        font-family: var(--sans);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .scala .gradino code {
+        font-size: 0.88em;
+      }
+      .scala .g-sicuro {
+        border-left-color: var(--conferma);
+        background: var(--conferma-tenue);
+      }
+      .scala .g-sicuro .livello {
+        color: var(--conferma);
+      }
+      .scala .g-reversibile {
+        border-left-color: var(--accento);
+        background: var(--accento-tenue);
+      }
+      .scala .g-reversibile .livello {
+        color: var(--accento);
+      }
+      .scala .g-distruttivo {
+        border-left-color: var(--attenzione);
+        background: var(--attenzione-tenue);
+      }
+      .scala .g-distruttivo .livello {
+        color: var(--attenzione);
+      }
+      @media (max-width: 640px) {
+        .scala .gradino {
+          grid-template-columns: 1fr;
+          gap: 0.25rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Ingegneria ·
+          <span class="numero">Lezione 10</span>
+        </p>
+
+        <h1>Git non è una macchina del tempo, è un grafo</h1>
+
+        <p class="sottotitolo">
+          Il modello sotto i comandi, e i comandi che servono in squadra
+        </p>
+
+        <p class="meta">
+          <time datetime="2026-08-21">21 agosto 2026</time>
+          <span class="sep">·</span>
+          <span>26 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">git</span>
+          <span class="tag">versioning</span>
+          <span class="tag">collaborazione</span>
+          <span class="tag">tool</span>
+          <span class="tag">mestiere</span>
+        </p>
+      </header>
+
+      <div class="cappello">
+        <p>
+          Quasi tutti usano Git a memoria: cinque comandi imparati per
+          imitazione, un terrore sacro di <code>rebase</code> e la sensazione
+          che ogni tanto lo strumento faccia dispetti. Il problema non è la
+          quantità di comandi — è che li si impara come formule invece che come
+          conseguenze, perché il modello sotto non è mai stato mostrato a
+          nessuno.
+        </p>
+        <p>
+          Sotto c'è una struttura dati sorprendentemente semplice: un grafo di
+          fotografie immutabili, più delle etichette adesive che ci puntano
+          sopra. Appena la vedi, i comandi smettono di essere magia e diventano
+          movimenti prevedibili: <em>questo sposta un'etichetta</em>,
+          <em>questo crea oggetti nuovi</em>, <em>questo — e solo questo —
+          cancella davvero qualcosa</em>.
+        </p>
+        <p>
+          Costruiamo il modello nelle prime quattro sezioni, poi lo spendiamo:
+          il set di comandi che serve per lavorare in una squadra, l'indagine
+          nella storia (che è metà del mestiere), la rete di sicurezza che rende
+          quasi tutto reversibile, e come si scrive una storia che fra sei mesi
+          qualcuno riuscirà a leggere.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <h2>Un commit non è una differenza, è una fotografia</h2>
+
+        <p>
+          Il modello mentale più diffuso — e sbagliato — è che Git salvi
+          <em>le modifiche</em>: una pila di patch da riapplicare in ordine per
+          ricostruire lo stato di oggi. È il modello di SVN e di CVS, ed è il
+          motivo per cui in quei sistemi ogni operazione strana costava cara.
+          Git fa un'altra cosa: a ogni commit salva
+          <strong>l'intero albero dei file</strong>, come una fotografia.
+        </p>
+
+        <p>
+          Gli oggetti sono di tre tipi soltanto. Un <dfn>blob</dfn> è il
+          contenuto di un file, e nient'altro: nessun nome, nessun permesso.
+          Un <dfn>tree</dfn> è l'elenco di una cartella — nomi, permessi e
+          l'hash di ciò che c'è dentro, blob o altri tree. Un
+          <dfn>commit</dfn> è un puntatore a un tree, più la lista dei genitori,
+          più autore, data e messaggio. Ogni oggetto è archiviato sotto la sua
+          chiave, che è <em>l'hash del suo contenuto</em>: due file identici in
+          venti cartelle diverse sono un blob solo, e un file che non cambia fra
+          cento commit resta un blob solo.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># un commit, srotolato: sono cinque righe di testo</span>
+git cat-file -p HEAD
+<span class="c">#   tree   9f2a0c1b8e...      &lt;- la fotografia della radice</span>
+<span class="c">#   parent 4d7c33a91f...      &lt;- il commit precedente</span>
+<span class="c">#   author Gabriele &lt;...&gt; 1755772800 +0200</span>
+<span class="c">#   committer Gabriele &lt;...&gt; 1755772800 +0200</span>
+<span class="c">#</span>
+<span class="c">#   Fix carrello: lo sconto non si applicava ai bundle</span>
+
+<span class="c"># e il tree è letteralmente un elenco di cartella</span>
+git cat-file -p HEAD^{tree}
+<span class="c">#   100644 blob a1b2c3...    README.md</span>
+<span class="c">#   040000 tree d4e5f6...    src</span></code></pre>
+          <p class="didascalia">
+            Nessuna traccia di «cosa è cambiato»: il diff che vedi in
+            <code>git show</code> non è archiviato da nessuna parte, viene
+            <em>calcolato</em> al momento confrontando due fotografie.
+          </p>
+        </div>
+
+        <p>
+          Da questo discendono due fatti che spiegano metà di ciò che vedrai
+          nel resto della lezione. Il primo:
+          <strong>l'hash di un commit dipende da tutto</strong> — dal tree, dal
+          messaggio, dall'autore, dalla data, e dagli hash dei genitori. Cambia
+          una virgola in un messaggio di dieci commit fa, e tutti i commit
+          successivi cambiano hash, perché ognuno contiene l'hash del padre.
+          Sono oggetti diversi: non è che «il commit è stato modificato», è che
+          ne è nato un altro.
+        </p>
+
+        <p>
+          Il secondo: <strong>Git non modifica mai un oggetto</strong>. Non
+          esiste un'operazione che riscrive un blob o cambia il padre di un
+          commit. Esistono solo due mosse — creare oggetti nuovi e spostare
+          etichette — e tutto ciò che chiamiamo «annullare», «riscrivere» o
+          «tornare indietro» è una combinazione delle due, che lascia gli
+          oggetti vecchi lì dove sono, semplicemente senza più nessuno che li
+          indichi.
+        </p>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Fotografie e non differenze: una scelta dettata dal kernel</span
+            >
+          </h4>
+          <p>
+            Aprile 2005: BitKeeper revoca la licenza gratuita al kernel Linux, e
+            Linus Torvalds scrive un rimpiazzo in dieci giorni. I vincoli erano
+            brutali e tutti dalla stessa parte:
+            <strong>ventimila file</strong>, migliaia di contributori che non si
+            fidano l'uno dell'altro, e operazioni che dovevano costare
+            millisecondi e non minuti. Indirizzare ogni oggetto con l'hash del
+            proprio contenuto risolve tre problemi in un colpo solo: dire se due
+            alberi sono identici costa un confronto di 20 byte invece che una
+            visita ricorsiva; l'integrità è verificabile da chiunque senza
+            fidarsi di nessuno (se il contenuto cambia, l'hash non torna); e la
+            deduplicazione è automatica, perché contenuti uguali finiscono
+            <em>per costruzione</em> nello stesso posto. La rinuncia al modello
+            a differenze non è stata una svista: è ciò che rende
+            <code>git status</code> istantaneo su un repository enorme.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >«Ma i packfile usano i delta, quindi Git salva le
+              differenze»</span
+            >
+          </h4>
+          <p>
+            Vero, e irrilevante. Quando Git impacchetta gli oggetti sciolti in
+            un <code>.pack</code> li comprime anche tenendo solo la differenza
+            fra versioni simili di uno stesso file — altrimenti un repository
+            con dieci anni di storia occuperebbe decine di gigabyte. Ma è una
+            <strong>compressione dello strato di archiviazione</strong>, non il
+            modello dei dati: quale oggetto sia delta di quale può cambiare a
+            ogni <code>git gc</code>, e nessun comando ne dipende. È la stessa
+            distinzione fra «il mio testo è salvato in un file zip» e «il mio
+            testo è fatto di zip».
+          </p>
+        </aside>
+
+        <h2>I rami sono etichette adesive, HEAD è il dito che indica</h2>
+
+        <p>
+          Un ramo, in Git, è un file di testo che contiene un hash e un a capo:
+          <strong>41 byte</strong>. Sta in
+          <code>.git/refs/heads/nome-del-ramo</code>, e non c'è altro. Non
+          contiene i commit, non contiene un elenco, non contiene una copia dei
+          file: contiene l'hash dell'<em>ultimo</em> commit, e da lì si risale
+          all'indietro seguendo i genitori.
+        </p>
+
+        <p>
+          <code>HEAD</code> è un'etichetta speciale che di solito non indica un
+          commit ma <em>un'altra etichetta</em>: il suo contenuto è la riga
+          <code>ref: refs/heads/main</code>. Vuol dire «il ramo su cui sto
+          lavorando adesso». Quando HEAD punta direttamente a un commit invece
+          che a un ramo, Git dice che sei in
+          <dfn>detached HEAD</dfn>: non è un errore, è semplicemente lo stato in
+          cui i commit che fai non hanno nessuna etichetta che li segua.
+        </p>
+
+        <p>Con questi due pezzi, «fare un commit» si definisce in tre righe:</p>
+
+        <div class="esempio">
+          <p>
+            <strong>1.</strong> Congela l'index in un tree e crea un oggetto
+            commit, con genitore il commit indicato adesso da HEAD.
+            <strong>2.</strong> Scrivi l'hash del nuovo commit nel file del ramo
+            su cui HEAD punta. <strong>3.</strong> Fine — HEAD non si è mosso di
+            un byte, si è mossa l'etichetta sotto di lui.
+          </p>
+          <p>
+            Ecco perché creare un ramo è istantaneo anche su un repository da
+            un milione di commit, e perché in SVN non lo era: là un ramo era una
+            copia di una cartella, qui è un post-it.
+          </p>
+        </div>
+
+        <figure>
+          <svg
+            viewBox="0 0 460 200"
+            width="460"
+            height="200"
+            role="img"
+            aria-label="Grafo di quattro commit con due etichette di ramo e HEAD che punta all'etichetta feature"
+          >
+            <g stroke="#B9B4AA" stroke-width="2" fill="none">
+              <line x1="59" y1="130" x2="101" y2="130" />
+              <line x1="119" y1="130" x2="161" y2="130" />
+              <line x1="179" y1="130" x2="221" y2="130" />
+              <path d="M 165 122 L 215 72" />
+              <line x1="239" y1="65" x2="281" y2="65" />
+            </g>
+            <g fill="#1B4D6B">
+              <circle cx="50" cy="130" r="9" />
+              <circle cx="110" cy="130" r="9" />
+              <circle cx="170" cy="130" r="9" />
+              <circle cx="230" cy="130" r="9" />
+              <circle cx="230" cy="65" r="9" />
+              <circle cx="290" cy="65" r="9" />
+            </g>
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="10"
+              fill="#FCFCFA"
+              text-anchor="middle"
+            >
+              <text x="50" y="134">A</text>
+              <text x="110" y="134">B</text>
+              <text x="170" y="134">C</text>
+              <text x="230" y="134">D</text>
+              <text x="230" y="69">E</text>
+              <text x="290" y="69">F</text>
+            </g>
+            <!-- etichetta main -->
+            <line
+              x1="230"
+              y1="139"
+              x2="230"
+              y2="158"
+              stroke="#6B6862"
+              stroke-width="1.5"
+            />
+            <rect
+              x="203"
+              y="158"
+              width="54"
+              height="22"
+              rx="4"
+              fill="#FCFCFA"
+              stroke="#6B6862"
+            />
+            <text
+              x="230"
+              y="173"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#1C1B19"
+              text-anchor="middle"
+            >
+              main
+            </text>
+            <!-- etichetta feature -->
+            <line
+              x1="290"
+              y1="56"
+              x2="290"
+              y2="40"
+              stroke="#6B6862"
+              stroke-width="1.5"
+            />
+            <rect
+              x="253"
+              y="18"
+              width="74"
+              height="22"
+              rx="4"
+              fill="#FCFCFA"
+              stroke="#6B6862"
+            />
+            <text
+              x="290"
+              y="33"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#1C1B19"
+              text-anchor="middle"
+            >
+              feature
+            </text>
+            <!-- HEAD -->
+            <rect
+              x="373"
+              y="18"
+              width="56"
+              height="22"
+              rx="4"
+              fill="#E8F0F4"
+              stroke="#1B4D6B"
+            />
+            <text
+              x="401"
+              y="33"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              font-weight="600"
+              fill="#1B4D6B"
+              text-anchor="middle"
+            >
+              HEAD
+            </text>
+            <line
+              x1="371"
+              y1="29"
+              x2="336"
+              y2="29"
+              stroke="#1B4D6B"
+              stroke-width="1.5"
+            />
+            <path d="M 329 29 l 8 -4 l 0 8 z" fill="#1B4D6B" />
+          </svg>
+          <figcaption>
+            Sei commit e due etichette da 41 byte. <code>HEAD</code> non indica
+            un commit: indica <em>un'etichetta</em>. E le frecce di parentela
+            puntano all'indietro — ogni commit conosce il proprio genitore, mai
+            i figli.
+          </figcaption>
+        </figure>
+
+        <p>
+          Quell'ultimo dettaglio della didascalia è più importante di quanto
+          sembri. Il grafo è percorribile in una sola direzione, e questo spiega
+          perché <code>git log</code> parte da un'etichetta e va all'indietro,
+          perché «quali rami contengono questo commit?»
+          (<code>git branch --contains</code>) è un'operazione costosa che deve
+          partire da <em>tutte</em> le etichette, e soprattutto perché un commit
+          rimasto senza etichette a valle diventa invisibile pur essendo ancora
+          lì, intatto, sul disco. Ci torneremo nella sezione sul reflog: è la
+          base di tutti i recuperi.
+        </p>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Anche <code>origin/main</code> è un'etichetta locale — sta in
+            <code>.git/refs/remotes/origin/</code> e vive nel tuo computer.
+            Non è «il ramo sul server»: è
+            <strong>la fotografia di com'era il ramo sul server l'ultima volta
+            che hai fatto <code>fetch</code></strong>. Se un collega spinge
+            trenta commit e tu non fai fetch, il tuo <code>origin/main</code>
+            resta convinto che non sia successo niente, e non ti sta mentendo:
+            ti sta dicendo esattamente ciò che sa. Metà delle sorprese in
+            squadra («ma io avevo controllato!») nasce dal confondere quelle due
+            cose.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">«Cancellare un ramo cancella i commit»</span>
+          </h4>
+          <p>
+            <code>git branch -d nome</code> rimuove un file da 41 byte. I commit
+            restano dove sono, e se sono raggiungibili da un'altra etichetta —
+            perché il ramo era già stato fuso, per esempio — non è successo
+            proprio nulla. È il motivo per cui la stessa identica fotografia può
+            «appartenere» a dieci rami contemporaneamente: appartenere, qui,
+            vuol dire soltanto <em>essere raggiungibile all'indietro</em>. E
+            quando i commit <em>non</em> sono raggiungibili da nessun'altra
+            parte, Git te lo dice e pretende <code>-D</code> maiuscola: anche
+            allora, comunque, il reflog li tiene in vita per settimane.
+          </p>
+        </aside>
+
+        <h2>I tre alberi: perché <code>git status</code> dice quello che dice</h2>
+
+        <p>
+          C'è un terzo pezzo del modello, ed è quello che confonde chi arriva da
+          altri sistemi di versione: fra i tuoi file e l'ultimo commit non c'è
+          il vuoto, c'è <strong>l'index</strong> — anche detto
+          <em>staging area</em>. E l'index non è, come si crede, «l'elenco delle
+          cose che ho fatto <code>git add</code>»: è un file binario
+          (<code>.git/index</code>) che contiene <em>l'elenco completo</em> di
+          tutti i file del progetto con il loro hash. È la bozza del prossimo
+          commit, già pronta, che parte come copia del commit corrente e viene
+          modificata a pezzi.
+        </p>
+
+        <p>
+          Gli alberi in gioco sono quindi tre: <strong>HEAD</strong> (com'era il
+          progetto all'ultimo commit), <strong>index</strong> (come sarà al
+          prossimo) e <strong>working tree</strong> (com'è adesso sul tuo
+          disco). E <code>git status</code> smette di essere un elenco misterioso
+          in due paragrafi: sta semplicemente stampando due diff.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 440 320"
+            width="440"
+            height="320"
+            role="img"
+            aria-label="I tre alberi in colonna: HEAD, index e working tree, con i comandi che spostano il contenuto dall'uno all'altro"
+          >
+            <g fill="#F4F3EF" stroke="#1B4D6B" stroke-width="1.5">
+              <rect x="110" y="20" width="220" height="52" rx="5" />
+              <rect x="110" y="134" width="220" height="52" rx="5" />
+              <rect x="110" y="248" width="220" height="52" rx="5" />
+            </g>
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="13"
+              font-weight="600"
+              fill="#1B4D6B"
+              text-anchor="middle"
+            >
+              <text x="220" y="43">HEAD</text>
+              <text x="220" y="157">index</text>
+              <text x="220" y="271">working tree</text>
+            </g>
+            <g
+              font-family="Inter, sans-serif"
+              font-size="11"
+              fill="#6B6862"
+              text-anchor="middle"
+            >
+              <text x="220" y="60">l'ultimo commit</text>
+              <text x="220" y="174">il prossimo commit</text>
+              <text x="220" y="288">i file sul disco</text>
+            </g>
+            <!-- frecce a sinistra, verso l'alto -->
+            <g stroke="#3E6B4A" stroke-width="1.5" fill="none">
+              <line x1="90" y1="248" x2="90" y2="192" />
+              <line x1="90" y1="134" x2="90" y2="78" />
+            </g>
+            <path d="M 90 186 l -4 8 l 8 0 z" fill="#3E6B4A" />
+            <path d="M 90 72 l -4 8 l 8 0 z" fill="#3E6B4A" />
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#3E6B4A"
+              text-anchor="end"
+            >
+              <text x="78" y="222">git add</text>
+              <text x="78" y="108">git commit</text>
+            </g>
+            <!-- frecce a destra, verso il basso -->
+            <g stroke="#A8442A" stroke-width="1.5" fill="none">
+              <line x1="350" y1="72" x2="350" y2="128" />
+              <line x1="350" y1="186" x2="350" y2="242" />
+            </g>
+            <path d="M 350 134 l -4 -8 l 8 0 z" fill="#A8442A" />
+            <path d="M 350 248 l -4 -8 l 8 0 z" fill="#A8442A" />
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#A8442A"
+            >
+              <text x="362" y="96">git restore</text>
+              <text x="362" y="110">--staged</text>
+              <text x="362" y="216">git restore</text>
+            </g>
+          </svg>
+          <figcaption>
+            Salire costa poco e non perde niente: si creano oggetti. Scendere
+            sovrascrive: <code>git restore</code> senza
+            <code>--staged</code> butta via ciò che hai scritto e non hai mai
+            registrato da nessuna parte.
+          </figcaption>
+        </figure>
+
+        <p>
+          Con i tre alberi in testa, la famiglia di comandi più temuta —
+          <code>reset</code> — diventa banale: <code>git reset</code> sposta
+          l'etichetta del ramo su un altro commit, e l'unica domanda è
+          <em>fin dove trascina gli altri due alberi</em>.
+        </p>
+
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Quali dei tre alberi tocca ciascun comando. La colonna a destra è
+            l'unica che conta davvero quando hai fretta.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Comando</th>
+                  <th>HEAD</th>
+                  <th>index</th>
+                  <th>working tree</th>
+                  <th>Perdi lavoro?</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>git add</code></td>
+                  <td>—</td>
+                  <td>✓</td>
+                  <td>—</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td><code>git commit</code></td>
+                  <td>✓</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td><code>git reset --soft</code></td>
+                  <td>✓</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td><code>git reset</code> (<code>--mixed</code>)</td>
+                  <td>✓</td>
+                  <td>✓</td>
+                  <td>—</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td><code>git reset --hard</code></td>
+                  <td>✓</td>
+                  <td>✓</td>
+                  <td>✓</td>
+                  <td><strong>sì</strong></td>
+                </tr>
+                <tr>
+                  <td><code>git restore --staged</code></td>
+                  <td>—</td>
+                  <td>✓</td>
+                  <td>—</td>
+                  <td>no</td>
+                </tr>
+                <tr>
+                  <td><code>git restore</code></td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>✓</td>
+                  <td><strong>sì</strong></td>
+                </tr>
+                <tr>
+                  <td><code>git switch</code></td>
+                  <td>✓</td>
+                  <td>✓</td>
+                  <td>✓</td>
+                  <td>no (si rifiuta)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <p>
+          L'ultima riga merita una sosta, perché è il comportamento più gentile
+          e meno notato di Git: <code>switch</code> tocca tutti e tre gli
+          alberi, ma <strong>si ferma e protesta</strong> se così facendo
+          sovrascriverebbe modifiche non registrate. Non ti chiede conferma per
+          gentilezza: sa distinguere fra ciò che può ricostruire (un contenuto
+          che è già un oggetto) e ciò che sparirebbe per sempre.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >Usa <code>switch</code> e <code>restore</code>, non
+              <code>checkout</code></span
+            >
+          </h4>
+          <p>
+            <code>git checkout</code> fa tre mestieri diversi a seconda degli
+            argomenti — cambia ramo, crea rami, ripristina file — ed è la fonte
+            del più classico degli incidenti: <code>git checkout nomefile</code>
+            che butta via un'ora di lavoro mentre pensavi di spostarti da
+            qualche parte. Dalla versione 2.23 Git ha spaccato il comando in
+            due: <code>git switch</code> per muoversi fra i rami,
+            <code>git restore</code> per ripristinare file. Sono usciti dalla
+            fase sperimentale e oggi sono la scelta giusta: il nome dice il
+            mestiere, e la mano non sbaglia bersaglio. <code>checkout</code>
+            resta per compatibilità e continuerà a esistere — ma tutti gli
+            esempi di questa lezione usano i nuovi.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >L'unica vera perdita: il contenuto che non è mai diventato un
+              oggetto</span
+            >
+          </h4>
+          <p>
+            <code>git reset --hard</code>, <code>git restore file</code> e
+            <code>git clean -fd</code> sono i tre comandi che possono farti
+            perdere lavoro davvero, e per un motivo che ormai sai dedurre da
+            solo: le modifiche nel working tree non sono mai state trasformate
+            in un blob, quindi <em>non esiste nessun oggetto da ritrovare</em>.
+          </p>
+          <p>
+            Ma c'è una scappatoia meravigliosa, e discende dalla stessa regola:
+            se avevi fatto <code>git add</code>, il contenuto
+            <strong>è</strong> diventato un blob, e un
+            <code>reset --hard</code> non lo cancella — lo lascia solo senza
+            nessuno che lo indichi. <code>git fsck --lost-found</code> ti stampa
+            tutti gli oggetti orfani, e ci ritrovi dentro il tuo file. Morale
+            operativa: <code>git add</code> non è «sono pronto a committare», è
+            <strong>un salvataggio</strong>. Fallo spesso.
+          </p>
+        </aside>
+
+        <h2>Merge e rebase raccontano due storie diverse</h2>
+
+        <p>
+          Due rami sono divergenti quando nessuno dei due è antenato dell'altro.
+          Per riunirli Git ha due strategie, e la scelta fra le due non è
+          tecnica: è una scelta su <em>che cosa deve raccontare la storia</em>.
+        </p>
+
+        <p>
+          <strong>Merge</strong> risale il grafo, trova il
+          <dfn>merge base</dfn> (l'antenato comune più recente), fa un confronto
+          a tre — base contro ramo A, base contro ramo B — e crea un commit
+          nuovo con <em>due genitori</em>. Nessun commit esistente viene
+          toccato: la storia registra che c'erano due filoni e che a un certo
+          punto si sono riuniti. Quando invece uno dei due rami è già antenato
+          dell'altro non c'è niente da fondere, e Git fa un
+          <dfn>fast-forward</dfn>: sposta l'etichetta in avanti, senza creare
+          nessun commit.
+        </p>
+
+        <p>
+          <strong>Rebase</strong> fa un'altra cosa: prende i tuoi commit uno per
+          uno, ne calcola il diff, e lo <em>riapplica</em> sopra una base
+          diversa, creando ogni volta un commit nuovo. Genitore diverso ⟹ hash
+          diverso ⟹ oggetto diverso. I commit originali non vengono cancellati —
+          restano lì, orfani, raggiungibili solo dal reflog — ma il ramo ora
+          indica delle copie. La storia risultante è lineare e finge che tu
+          avessi cominciato a lavorare stamattina, dall'ultima versione di
+          <code>main</code>.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 460 330"
+            width="460"
+            height="330"
+            role="img"
+            aria-label="Confronto fra merge e rebase: sopra un commit di fusione con due genitori, sotto i commit riscritti in fila su main"
+          >
+            <text
+              x="0"
+              y="16"
+              font-family="Inter, sans-serif"
+              font-size="12"
+              font-weight="600"
+              fill="#6B6862"
+              letter-spacing="0.08em"
+            >
+              MERGE
+            </text>
+            <g stroke="#B9B4AA" stroke-width="2" fill="none">
+              <line x1="49" y1="110" x2="91" y2="110" />
+              <line x1="109" y1="110" x2="151" y2="110" />
+              <path d="M 105 102 L 155 62" />
+              <line x1="179" y1="55" x2="221" y2="55" />
+              <path d="M 245 63 L 295 103" />
+              <line x1="169" y1="110" x2="291" y2="110" />
+            </g>
+            <g fill="#1B4D6B">
+              <circle cx="40" cy="110" r="9" />
+              <circle cx="100" cy="110" r="9" />
+              <circle cx="160" cy="110" r="9" />
+              <circle cx="170" cy="55" r="9" />
+              <circle cx="230" cy="55" r="9" />
+            </g>
+            <circle
+              cx="300"
+              cy="110"
+              r="10"
+              fill="#FCFCFA"
+              stroke="#1B4D6B"
+              stroke-width="2"
+            />
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="10"
+              fill="#FCFCFA"
+              text-anchor="middle"
+            >
+              <text x="40" y="114">A</text>
+              <text x="100" y="114">B</text>
+              <text x="160" y="114">C</text>
+              <text x="170" y="59">D</text>
+              <text x="230" y="59">E</text>
+            </g>
+            <text
+              x="300"
+              y="114"
+              font-family="JetBrains Mono, monospace"
+              font-size="10"
+              fill="#1B4D6B"
+              text-anchor="middle"
+            >
+              M
+            </text>
+            <text
+              x="320"
+              y="114"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#6B6862"
+            >
+              main
+            </text>
+            <text
+              x="252"
+              y="59"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#6B6862"
+            >
+              feature
+            </text>
+
+            <line
+              x1="0"
+              y1="165"
+              x2="460"
+              y2="165"
+              stroke="#E2DFD8"
+              stroke-width="1"
+            />
+
+            <text
+              x="0"
+              y="205"
+              font-family="Inter, sans-serif"
+              font-size="12"
+              font-weight="600"
+              fill="#6B6862"
+              letter-spacing="0.08em"
+            >
+              REBASE
+            </text>
+            <g
+              stroke="#D6D0C4"
+              stroke-width="2"
+              fill="none"
+              stroke-dasharray="4 4"
+            >
+              <path d="M 105 282 L 155 242" />
+              <line x1="179" y1="235" x2="221" y2="235" />
+            </g>
+            <g fill="none" stroke="#C9C3B7" stroke-width="2">
+              <circle cx="170" cy="235" r="9" />
+              <circle cx="230" cy="235" r="9" />
+            </g>
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="10"
+              fill="#B0AA9E"
+              text-anchor="middle"
+            >
+              <text x="170" y="239">D</text>
+              <text x="230" y="239">E</text>
+            </g>
+            <text
+              x="252"
+              y="239"
+              font-family="Inter, sans-serif"
+              font-size="10"
+              fill="#B0AA9E"
+            >
+              orfani, solo nel reflog
+            </text>
+            <g stroke="#B9B4AA" stroke-width="2" fill="none">
+              <line x1="49" y1="290" x2="91" y2="290" />
+              <line x1="109" y1="290" x2="151" y2="290" />
+              <line x1="169" y1="290" x2="211" y2="290" />
+              <line x1="229" y1="290" x2="271" y2="290" />
+            </g>
+            <g fill="#1B4D6B">
+              <circle cx="40" cy="290" r="9" />
+              <circle cx="100" cy="290" r="9" />
+              <circle cx="160" cy="290" r="9" />
+            </g>
+            <g fill="#A8442A">
+              <circle cx="220" cy="290" r="9" />
+              <circle cx="280" cy="290" r="9" />
+            </g>
+            <g
+              font-family="JetBrains Mono, monospace"
+              font-size="10"
+              fill="#FCFCFA"
+              text-anchor="middle"
+            >
+              <text x="40" y="294">A</text>
+              <text x="100" y="294">B</text>
+              <text x="160" y="294">C</text>
+              <text x="220" y="294">D′</text>
+              <text x="280" y="294">E′</text>
+            </g>
+            <text
+              x="302"
+              y="294"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#6B6862"
+            >
+              feature
+            </text>
+            <text
+              x="160"
+              y="316"
+              font-family="JetBrains Mono, monospace"
+              font-size="11"
+              fill="#6B6862"
+              text-anchor="middle"
+            >
+              main
+            </text>
+          </svg>
+          <figcaption>
+            Stesso lavoro, due esiti. Sopra, <code>M</code> è un commit nuovo
+            con due genitori e nulla è stato riscritto. Sotto,
+            <code>D′</code> ed <code>E′</code> sono oggetti nuovi con hash nuovi
+            — stesso contenuto, identità diversa — e i vecchi
+            <code>D</code> ed <code>E</code> restano sul disco senza più
+            nessuno che li indichi.
+          </figcaption>
+        </figure>
+
+        <p>
+          Da qui discende <strong>la regola d'oro</strong>, che ormai puoi
+          dimostrare invece di ripeterla a memoria: <em>non riscrivere una
+          storia che qualcun altro ha già scaricato</em>. Se un collega ha
+          <code>D</code> ed <code>E</code> nel suo repository e tu spingi
+          <code>D′</code> ed <code>E′</code>, lui non ha modo di sapere che sono
+          la stessa cosa: sono hash diversi, quindi commit diversi. Al suo
+          prossimo <code>pull</code> Git fonderà diligentemente due copie
+          parallele dello stesso lavoro, e nella storia comune comparirà ogni
+          modifica due volte. Non è un bug: è l'unica cosa sensata che Git possa
+          fare con l'informazione che ha.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">Rebase invece di merge, sul proprio ramo</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Storia lineare: <code>git log</code> si legge dall'alto in
+                  basso senza districare filoni paralleli
+                </li>
+                <li>
+                  <code>git bisect</code> molto più efficace: ogni commit è uno
+                  stato coerente costruito sulla base attuale
+                </li>
+                <li>
+                  Il diff della pull request è pulito, senza rumore di merge
+                  altrui in mezzo
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Il contesto reale: la storia non dice più su quale base
+                  avevi davvero lavorato e testato
+                </li>
+                <li>
+                  Gli stessi conflitti da risolvere più volte, un commit per
+                  volta (rimedio: <code>rerere</code>)
+                </li>
+                <li>
+                  Serve un force push, e serve saperlo fare bene: su un ramo
+                  condiviso è un incidente
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <p>
+          La convenzione che quasi tutte le squadre convergono a usare, e che ti
+          conviene assumere come default finché nessuno ti dice il contrario, è
+          questa: <strong>rebase sul proprio ramo</strong> — che è tuo, nessuno
+          lo ha scaricato, e riordinarlo prima della review è un favore a chi
+          dovrà leggerlo — e <strong>merge per integrare</strong> ciò che è
+          condiviso. Molti progetti automatizzano il secondo passo con lo
+          <em>squash merge</em>, che schiaccia l'intera pull request in un
+          commit solo su <code>main</code>: si ottiene una storia principale
+          pulitissima al prezzo di perdere i passaggi intermedi, il che va
+          benissimo se i passaggi intermedi erano «wip», «fix» e «ora sì».
+        </p>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Un merge senza conflitti non vuol dire che il codice
+              funzioni</span
+            >
+          </h4>
+          <p>
+            Git confronta <strong>righe di testo</strong>, e non ha la minima
+            idea di cosa significhino. Un conflitto scatta solo quando le due
+            parti hanno toccato la stessa regione rispetto alla base comune: se
+            tu rinomini una funzione in un file e io ne aggiungo una chiamata in
+            un altro, il merge riesce perfettamente e il progetto non compila.
+            È il caso più comune di <em>merge semanticamente conflittuale</em>,
+            e l'unica difesa è che la CI compili e testi il risultato della
+            fusione, non i due rami separati. Il corollario pratico: «si è fuso
+            senza conflitti» non è mai una verifica, è solo l'assenza di un
+            allarme.
+          </p>
+        </aside>
+
+        <h2>I comandi che servono davvero per lavorare in squadra</h2>
+
+        <p>
+          Da qui in poi si spende il modello. Non è un elenco alfabetico di
+          comandi — quello è il manuale — ma le sei o sette scene che si
+          ripetono ogni giorno in una squadra, con i comandi che le risolvono e
+          il motivo per cui sono quelli.
+        </p>
+
+        <h3>La configurazione che ti risparmia metà dei guai</h3>
+
+        <p>
+          Git è vecchio, e i suoi default sono conservativi per non rompere
+          script scritti nel 2008. Queste righe si danno una volta sola nella
+          vita e cambiano l'esperienza quotidiana più di qualunque alias.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># chi sei — finisce dentro ogni commit, quindi dentro ogni hash</span>
+git config --global user.name <span class="s">"Nome Cognome"</span>
+git config --global user.email <span class="s">"tu@esempio.it"</span>
+
+<span class="c"># pull = fetch + rebase, invece di un merge automatico ogni volta</span>
+git config --global pull.rebase <span class="s">true</span>
+git config --global rebase.autoStash <span class="s">true</span>   <span class="c"># mette via e rimette il lavoro a metà</span>
+
+<span class="c"># il primo push crea il ramo remoto da solo: niente più --set-upstream</span>
+git config --global push.autoSetupRemote <span class="s">true</span>
+git config --global fetch.prune <span class="s">true</span>         <span class="c"># via i origin/* di rami ormai cancellati</span>
+
+<span class="c"># conflitti leggibili: zdiff3 mostra ANCHE la versione di partenza</span>
+git config --global merge.conflictstyle zdiff3
+git config --global rerere.enabled <span class="s">true</span>      <span class="c"># ricorda come hai risolto un conflitto</span>
+
+<span class="c"># diff più sensati e rami impilati che si aggiornano da soli</span>
+git config --global diff.algorithm histogram
+git config --global rebase.updateRefs <span class="s">true</span></code></pre>
+          <p class="didascalia">
+            Le tre che noterai subito: <code>zdiff3</code> (un conflitto smette
+            di essere un indovinello), <code>rerere</code> (lo stesso conflitto
+            non si risolve due volte) e <code>autoSetupRemote</code> (il push
+            funziona e basta).
+          </p>
+        </div>
+
+        <div class="esempio">
+          <p>
+            <code>merge.conflictstyle zdiff3</code> merita l'esempio, perché è
+            la differenza fra capire un conflitto in dieci secondi e provare a
+            indovinare. Di default Git ti mostra due versioni affiancate — la
+            tua e la sua — e tu devi immaginare da dove entrambe siano partite.
+            Con <code>zdiff3</code> compare anche
+            <strong>la base comune</strong>, cioè com'era la riga prima che ci
+            mettesse mano qualcuno: a quel punto vedi <em>quali sono le due
+            modifiche</em> invece di due risultati, e quasi sempre la risposta
+            giusta è evidente.
+          </p>
+        </div>
+
+        <h3>Il ciclo quotidiano</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>git switch main
+git pull                              <span class="c"># con pull.rebase=true: fetch + rebase</span>
+git switch -c feat/sconti-sui-bundle  <span class="c"># -c = create, e ci si sposta sopra</span>
+
+<span class="c"># ...si lavora...</span>
+
+git add -p                            <span class="c"># scegli a pezzi cosa entra in questo commit</span>
+git commit
+git push                              <span class="c"># crea il ramo remoto da solo</span></code></pre>
+        </div>
+
+        <p>
+          L'unico comando davvero interessante di questo blocco è
+          <code>git add -p</code>: invece di prendere tutto il file, Git ti
+          mostra un pezzo di diff per volta e ti chiede se lo vuoi
+          (<kbd>y</kbd>), non lo vuoi (<kbd>n</kbd>), o se vuoi spaccarlo ancora
+          più fine (<kbd>s</kbd>). È il singolo comando che alza di più la
+          qualità della storia, perché rende <em>facile</em> ciò che altrimenti
+          richiede disciplina: separare la correzione del bug dal rinominare la
+          variabile che avevi sistemato mentre eri lì. Conseguenza diretta della
+          sezione precedente — l'index è un albero a sé, quindi può contenere
+          una versione del file diversa sia da HEAD sia dal disco.
+        </p>
+
+        <h3>Restare allineato mentre gli altri lavorano</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>git fetch                             <span class="c"># aggiorna origin/*, NON tocca il tuo lavoro</span>
+
+git log --oneline HEAD..origin/main   <span class="c"># cosa è arrivato che io non ho</span>
+git log --oneline origin/main..HEAD   <span class="c"># cosa ho io che non è ancora là</span>
+git diff origin/main...HEAD           <span class="c"># il diff della mia PR, dalla base comune</span>
+
+git rebase origin/main                <span class="c"># mi rimetto in cima alla fila</span></code></pre>
+          <p class="didascalia">
+            <code>A..B</code> vuol dire «i commit raggiungibili da B ma non da
+            A». Con tre punti nel <code>diff</code> il senso cambia: parte dal
+            <em>merge base</em>, ed è il diff che vede chi ti fa la review.
+          </p>
+        </div>
+
+        <p>
+          Il fatto operativo da interiorizzare è che
+          <strong><code>git fetch</code> è sempre sicuro</strong>: scarica
+          oggetti e sposta le etichette <code>origin/*</code>, e non tocca né
+          HEAD, né l'index, né i tuoi file. Non esiste uno scenario in cui un
+          fetch ti faccia perdere qualcosa. Quindi la sequenza sana non è
+          «pull e speriamo», è
+          <em>fetch, guardo cosa è successo, e poi decido</em> — la stessa
+          disciplina della diagnosi in sola lettura prima della riparazione.
+        </p>
+
+        <h3>Sistemare la propria storia prima della review</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># «questo commit aggiusta quell'altro»: Git se lo segna nel messaggio</span>
+git commit --fixup a1b2c3d
+
+<span class="c"># il rebase interattivo li rimette al posto giusto e li fonde da solo</span>
+git rebase -i --autosquash origin/main
+
+<span class="c"># solo per l'ULTIMO commit, e solo se non l'hai ancora pubblicato</span>
+git commit --amend</code></pre>
+        </div>
+
+        <p>
+          Il rebase interattivo apre un file di testo con la lista dei tuoi
+          commit e un verbo davanti a ciascuno: <code>pick</code> (tienilo
+          così), <code>reword</code> (cambia il messaggio), <code>squash</code>
+          (fondi col precedente chiedendomi il messaggio), <code>fixup</code>
+          (fondi col precedente e butta il messaggio), <code>edit</code>
+          (fermati lì che devo metterci mano), <code>drop</code> (eliminalo).
+          Cancelli una riga, ne sposti un'altra, salvi, e Git riscrive.
+        </p>
+
+        <p>
+          E qui c'è il dettaglio che toglie la paura, quella vera: durante tutta
+          l'operazione il ramo di partenza è ancora nel reflog, e
+          <code>git rebase --abort</code> rimette tutto esattamente com'era, in
+          qualunque momento, anche in mezzo a tre conflitti. Non è un comando
+          che si «lancia e si spera»: è una modifica in bozza, con un tasto di
+          annullamento sempre disponibile finché non hai finito.
+        </p>
+
+        <h3>Pubblicare una storia riscritta, senza travolgere nessuno</h3>
+
+        <p>
+          Dopo un rebase il tuo ramo locale e <code>origin/feat/...</code> sono
+          divergenti, e un push normale viene rifiutato — giustamente. La
+          risposta sbagliata è <code>--force</code>, che sovrascrive il ramo
+          remoto qualunque cosa ci sia sopra, compresi i due commit che il tuo
+          collega ha spinto mentre tu riordinavi.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># NO: sovrascrive e basta, senza guardare cosa c'era</span>
+git push --force
+
+<span class="c"># SÌ: rifiuta se origin/&lt;ramo&gt; non è più com'era l'ultima volta che l'ho visto</span>
+git push --force-with-lease --force-if-includes
+
+<span class="c"># vale la pena farne un alias, perché è lungo e va usato sempre</span>
+git config --global alias.pushf <span class="s">"push --force-with-lease --force-if-includes"</span></code></pre>
+        </div>
+
+        <p>
+          <code>--force-with-lease</code> è un lucchetto: Git accetta di
+          sovrascrivere solo se il ramo remoto vale ancora esattamente quello
+          che il tuo <code>origin/ramo</code> dice. Ha però un buco noto, ed è
+          proprio il caso di tutti i giorni: se qualcosa ha fatto
+          <code>fetch</code> a tua insaputa — l'IDE, un'estensione, un
+          <code>git maintenance</code> in background — allora
+          <code>origin/ramo</code> si è aggiornato senza che tu abbia
+          <em>visto</em> niente, il lucchetto combacia, e la protezione non
+          protegge più. Per questo esiste <code>--force-if-includes</code>:
+          controlla che il commit remoto attuale compaia davvero nel reflog del
+          tuo ramo, cioè che tu l'abbia effettivamente avuto fra le mani. I due
+          insieme sono la forma sicura; da soli, il primo è meglio di niente e
+          il secondo non fa nulla.
+        </p>
+
+        <h3>Guardare il lavoro di qualcun altro</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># scaricare la PR #42 di GitHub in un ramo locale, senza aggiungere remote</span>
+git fetch origin pull/42/head:pr-42
+git switch pr-42
+
+<span class="c"># il diff di diff: cosa è cambiato fra il primo giro di review e il secondo,</span>
+<span class="c"># anche se in mezzo c'è stato un rebase che ha cambiato tutti gli hash</span>
+git range-diff main old-pr-42 pr-42</code></pre>
+        </div>
+
+        <p>
+          <code>range-diff</code> è il comando più sottovalutato di Git e il
+          migliore amico di chi fa review. Il problema è concreto: hai già letto
+          quaranta file, l'autore ha corretto tre cose e ha fatto force push,
+          e ora GitHub ti mostra di nuovo tutto il diff da capo perché gli hash
+          sono cambiati. <code>range-diff</code> confronta
+          <em>due sequenze di commit</em> e ti dice quali sono uguali, quali
+          sono cambiati e in che modo. Rileggi tre righe invece di quaranta
+          file, ed è per questo che il progetto Git stesso lavora così.
+        </p>
+
+        <h3>Quando qualcuno ti interrompe</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># la via veloce: metti via tutto, torna pulito</span>
+git stash push -m <span class="s">"carrello a metà"</span>
+git stash list
+git stash pop
+
+<span class="c"># la via migliore: una seconda cartella sullo stesso repository</span>
+git worktree add ../hotfix-login main
+<span class="c">#   ...si lavora là dentro, l'altra cartella resta intatta...</span>
+git worktree remove ../hotfix-login</code></pre>
+        </div>
+
+        <p>
+          Lo stash è comodo e va benissimo per cinque minuti, ma è una pila che
+          si dimentica: dopo tre settimane hai sei stash e nessuna idea di cosa
+          contengano. Per l'interruzione vera — «c'è un bug in produzione,
+          mollala» — <code>git worktree</code> è quasi sempre la scelta
+          migliore: crea una <em>seconda cartella di lavoro</em> collegata allo
+          stesso repository, con un ramo diverso, senza toccare quella dove stai
+          lavorando. Non perdi il contesto, non ricompili tutto due volte, e
+          quando hai finito la cancelli.
+        </p>
+
+        <h3>Quando conflitta</h3>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>git status                    <span class="c"># dice sempre qual è il prossimo comando</span>
+git diff --diff-filter=U      <span class="c"># solo i file davvero in conflitto</span>
+
+<span class="c"># ...si sistema a mano, poi...</span>
+git add file-sistemato.py
+git rebase --continue         <span class="c"># oppure: git merge --continue</span>
+
+<span class="c"># in qualunque momento, la via d'uscita</span>
+git rebase --abort            <span class="c"># oppure: git merge --abort</span></code></pre>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Durante un rebase, «ours» e «theirs» sono invertiti</span
+            >
+          </h4>
+          <p>
+            In un merge la convenzione è quella che ti aspetti:
+            <code>--ours</code> è il ramo su cui sei, <code>--theirs</code> è
+            quello che stai fondendo. In un rebase si ribalta, e non per
+            dispetto: per riapplicare i tuoi commit Git si sposta
+            <em>sul ramo di destinazione</em> e ci applica sopra le tue patch
+            una per una. Quindi «ours» è <code>main</code> — il posto dove sei
+            adesso — e «theirs» è il tuo commit, quello in viaggio. Il rimedio
+            è semplice: durante un rebase non ragionare per nomi, guarda il
+            contenuto. E se ti serve il concetto giusto,
+            <code>git checkout --conflict=zdiff3 file</code> ti rimette il
+            conflitto sotto gli occhi con la base comune, che non è ambigua.
+          </p>
+        </aside>
+
+        <h3>La scala del pericolo</h3>
+
+        <p>
+          Se dovessi portare a casa un solo schema da questa sezione, è questo:
+          prima di premere Invio sapere su quale gradino stai mettendo il piede.
+        </p>
+
+        <div class="scala">
+          <div class="gradino g-sicuro">
+            <span class="livello">Non tocca niente</span>
+            <span>
+              <code>fetch</code> · <code>log</code> · <code>diff</code> ·
+              <code>status</code> · <code>show</code> · <code>blame</code> ·
+              <code>branch</code> (senza <code>-d</code>) ·
+              <code>stash list</code> — leggono e basta. Usali liberamente,
+              anche solo per capire dove sei finito.
+            </span>
+          </div>
+          <div class="gradino g-reversibile">
+            <span class="livello">Reversibile</span>
+            <span>
+              <code>commit</code> · <code>merge</code> · <code>rebase</code> ·
+              <code>reset --soft</code> / <code>--mixed</code> ·
+              <code>switch</code> · <code>cherry-pick</code> ·
+              <code>branch -d</code> — spostano etichette e creano oggetti. Il
+              reflog sa dov'eri: si torna indietro.
+            </span>
+          </div>
+          <div class="gradino g-distruttivo">
+            <span class="livello">Perde lavoro</span>
+            <span>
+              <code>reset --hard</code> · <code>restore &lt;file&gt;</code> ·
+              <code>clean -fd</code> · <code>stash drop</code> ·
+              <code>push --force</code> — sovrascrivono contenuti che non sono
+              mai diventati oggetti, o etichette che stanno su un altro
+              computer. Qui si rilegge il comando prima di premere Invio.
+            </span>
+          </div>
+        </div>
+
+        <h2>Il repository è un archivio di indagini, non un backup</h2>
+
+        <p>
+          Metà del lavoro quotidiano su un progetto che esiste da anni non è
+          scrivere codice: è rispondere a due domande. «<em>Perché questa riga è
+          così?</em>» e «<em>quando ha smesso di funzionare?</em>». Git risponde
+          a entrambe meglio di qualunque altro strumento che hai, e quasi
+          nessuno glielo chiede.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code><span class="c"># quali commit hanno aggiunto o tolto questa stringa? (il "pickaxe")</span>
+git log -S<span class="s">"TIMEOUT_SECONDI"</span> --oneline
+
+<span class="c"># quali commit hanno TOCCATO righe che corrispondono a questa regex</span>
+git log -G<span class="s">"retry.*timeout"</span> --oneline
+
+<span class="c"># la storia di UNA funzione soltanto, diff per diff</span>
+git log -L :calcola_sconto:src/carrello.py
+
+<span class="c"># chi ha scritto ogni riga, ignorando spostamenti e riformattazioni</span>
+git blame -w -C -C src/carrello.py
+git blame --ignore-rev &lt;hash-del-riformattone&gt; src/carrello.py</code></pre>
+          <p class="didascalia">
+            <code>-S</code> cerca i commit che cambiano il
+            <em>numero di occorrenze</em> di una stringa: trova chi l'ha
+            introdotta e chi l'ha tolta, saltando i commit che si limitano a
+            spostarla. <code>-G</code> è più largo e più rumoroso: ogni commit
+            il cui diff contiene quel pattern.
+          </p>
+        </div>
+
+        <p>
+          Ma il pezzo forte è <code>git bisect</code>, che trasforma «era rotto
+          da qualche parte negli ultimi mille commit» in dieci prove. Gli dai un
+          commit che sai buono e uno che sai cattivo, e lui fa una ricerca
+          binaria sul grafo — con <code>run</code>, senza nemmeno chiederti
+          niente.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>git bisect start
+git bisect bad                    <span class="c"># qui è rotto: HEAD</span>
+git bisect good v2.4.0            <span class="c"># qui funzionava</span>
+
+<span class="c"># e ora la parte magica: uno script che esce 0 se va, 1 se non va</span>
+git bisect run pytest tests/test_carrello.py::test_bundle
+
+<span class="c">#   Bisecting: 499 revisions left to test after this (roughly 9 steps)</span>
+<span class="c">#   ...</span>
+<span class="c">#   a1b2c3d is the first bad commit</span>
+
+git bisect reset                  <span class="c"># torna dov'eri</span></code></pre>
+        </div>
+
+        <div class="esempio">
+          <p>
+            Mille commit, log₂(1000) ≈ 10 compilazioni. Se ogni prova costa due
+            minuti, sono venti minuti di macchina — durante i quali tu fai
+            altro — contro un pomeriggio di lettura di diff a occhio. E lo
+            script può uscire con codice <strong>125</strong> per dire «questo
+            commit non è testabile, salta»: è il modo giusto di gestire i
+            commit che non compilano, e senza di esso una bisect si impianta a
+            metà.
+          </p>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              ><code>blame</code> non dice di chi è la colpa, dice chi ha
+              toccato la riga per ultimo</span
+            >
+          </h4>
+          <p>
+            Un riformattone automatico, uno spostamento di file o una rinomina
+            di variabile bastano a mettere il tuo nome su duecento righe che non
+            hai mai scritto. Per questo esistono <code>-w</code> (ignora gli
+            spazi), <code>-C -C</code> (segui il codice spostato da altri file)
+            e soprattutto <code>blame.ignoreRevsFile</code>: un file versionato
+            con dentro gli hash dei commit «solo cosmetici», che
+            <code>blame</code> attraversa senza fermarsi. Ma il limite vero è un
+            altro: blame ti dà <em>quale commit</em>, non
+            <em>perché</em>. Il perché sta nel messaggio di quel commit — ed è
+            esattamente il motivo per cui vale la pena scriverlo bene.
+          </p>
+        </aside>
+
+        <h2>Quasi niente è perduto: il reflog è la rete di sicurezza</h2>
+
+        <p>
+          Hai visto che spostare un'etichetta non cancella gli oggetti: li lascia
+          orfani. Resta il problema pratico di <em>ritrovarne l'hash</em>, visto
+          che il grafo si percorre solo all'indietro. Ci pensa il
+          <dfn>reflog</dfn>: un diario locale in cui Git annota
+          <strong>ogni posizione che HEAD e ogni ramo hanno assunto</strong>,
+          con data e comando che l'ha causata. Novanta giorni di default, e non
+          viene mai spinto sul server — è tuo, e vive solo in questa copia del
+          repository.
+        </p>
+
+        <div class="codice" data-lang="bash">
+          <pre><code>git reflog                        <span class="c"># tutte le posizioni di HEAD, dalla più recente</span>
+<span class="c">#   a1b2c3d HEAD@{0}: rebase (finish): returning to refs/heads/feat/sconti</span>
+<span class="c">#   9f8e7d6 HEAD@{1}: rebase (pick): Fix carrello</span>
+<span class="c">#   4d5c6b7 HEAD@{2}: checkout: moving from main to feat/sconti</span>
+
+<span class="c"># rebase andato male: torna a com'era un attimo prima</span>
+git reset --hard HEAD@{1}
+git reset --hard ORIG_HEAD        <span class="c"># scorciatoia: prima dell'ultima operazione grossa</span>
+
+<span class="c"># ramo cancellato per sbaglio: l'hash è nel reflog, gli si rimette l'etichetta</span>
+git reflog | grep <span class="s">'sconti'</span>
+git branch feat/sconti a1b2c3d
+
+<span class="c"># oggetti orfani anche fuori dal reflog (es. dopo un reset --hard su roba staged)</span>
+git fsck --lost-found</code></pre>
+        </div>
+
+        <div class="esempio">
+          <p>
+            Lo scenario peggiore che ti capiterà, risolto in tre righe.
+            <em>Hai fatto rebase sul ramo sbagliato e hai già fatto force
+            push.</em> Il ramo remoto ora contiene commit riscritti male, e
+            quelli buoni non li indica più nessuno.
+          </p>
+          <p>
+            <code>git reflog</code> per trovare l'hash dell'ultima posizione
+            sana del ramo — è lì, con scritto accanto il comando che l'ha
+            spostato. <code>git reset --hard &lt;quell'hash&gt;</code> per
+            rimettere l'etichetta al suo posto.
+            <code>git push --force-with-lease</code> per ripubblicare la storia
+            giusta. Tempo totale: un minuto, e nessun oggetto è mai stato
+            toccato — hai solo rimesso a posto un post-it.
+          </p>
+        </div>
+
+        <p>
+          Le eccezioni sono tre, e conviene conoscerle perché sono i soli casi
+          in cui il recupero non c'è. <strong>Uno:</strong> il contenuto mai
+          registrato — modifiche nel working tree distrutte da
+          <code>reset --hard</code> o <code>clean</code>, che non sono mai
+          diventate oggetti. <strong>Due:</strong> il reflog è locale, quindi su
+          un clone appena fatto non c'è niente da ritrovare (ma il collega che
+          quei commit ce li aveva sì: il recupero è sociale prima che tecnico).
+          <strong>Tre:</strong> passati i giorni di scadenza, un
+          <code>git gc</code> rimuove sul serio gli oggetti irraggiungibili. Il
+          che si traduce in una regola sola:
+          <strong>quando ti accorgi del disastro, il recupero si fa
+          adesso</strong>, non la settimana prossima.
+        </p>
+
+        <h2>Scrivere una storia che qualcuno riuscirà a leggere</h2>
+
+        <p>
+          Tutto il resto della lezione serve a questo. Un repository non è un
+          backup — per quello basterebbe una cartella con la data nel nome — è
+          la documentazione di come il progetto è arrivato a essere com'è, ed è
+          l'unica documentazione che non si disallinea mai dal codice, perché ci
+          è attaccata riga per riga.
+        </p>
+
+        <p>
+          Un buon commit ha <strong>una sola ragione di esistere</strong>. Non
+          è pedanteria: è ciò che rende possibili tre operazioni che userai
+          davvero. <code>git revert</code>, che può togliere quella modifica
+          solo se non è impastata con altre due. <code>git bisect</code>, che
+          quando trova il commit colpevole ti consegna venti righe da leggere e
+          non duecento. E la review, dove chi legge deve tenere in testa un
+          cambiamento per volta.
+        </p>
+
+        <div class="codice" data-lang="text">
+          <pre><code><span class="c">✗  update stuff</span>
+<span class="c">✗  fix</span>
+<span class="c">✗  Modificato CarrelloService.applica_sconto() aggiungendo un</span>
+<span class="c">   controllo su bundle_id != None prima del ciclo</span>
+
+<span class="evid">✓  Applica lo sconto anche ai bundle</span>
+
+   Lo sconto veniva saltato per i bundle perché applica_sconto()
+   scorreva solo le righe con prodotto_id valorizzato, che nei
+   bundle è nullo per costruzione.
+
+   Scelto di normalizzare le righe bundle a monte invece di
+   aggiungere un ramo dentro il ciclo: il ciclo è già usato da
+   tre chiamanti e volevo evitare che divergessero.
+
+   Fixes #482</code></pre>
+          <p class="didascalia">
+            Il terzo esempio non è cattivo per pigrizia, ma per ridondanza:
+            racconta <em>cosa</em> ha fatto, e quello si legge nel diff. Il
+            valore del messaggio è tutto in ciò che il diff non può dire — il
+            perché, e le alternative scartate.
+          </p>
+        </div>
+
+        <p>
+          La forma su cui converge tutto il mondo Git è meccanica: prima riga
+          breve (sotto i 50–72 caratteri, perché è la sola che compare in
+          <code>git log --oneline</code>, nelle notifiche e nelle interfacce
+          web), all'imperativo e senza punto finale; riga vuota; poi il corpo,
+          che spiega il perché. E in coda i <em>trailer</em>, righe
+          <code>Chiave: valore</code> che gli strumenti leggono:
+          <code>Fixes #482</code> chiude l'issue da solo,
+          <code>Co-authored-by:</code> dà credito a chi ha lavorato con te,
+          <code>Signed-off-by:</code> è la firma richiesta dai progetti con DCO.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo"
+              >Adottare i Conventional Commits
+              (<code>feat:</code>, <code>fix:</code>, <code>chore:</code>)</span
+            >
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Cosa guadagni</h5>
+              <ul>
+                <li>
+                  Changelog e numero di versione generati dalla storia, senza
+                  che nessuno li compili a mano
+                </li>
+                <li>
+                  Un filtro utile: <code>git log --grep="^fix"</code> risponde a
+                  domande vere
+                </li>
+                <li>
+                  Una convenzione scritta è una discussione in meno in ogni
+                  review
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Cosa perdi</h5>
+              <ul>
+                <li>
+                  Discussioni su quale prefisso mettere, che valgono meno del
+                  tempo che costano
+                </li>
+                <li>
+                  Precisione finta: un prefisso giusto su un messaggio vuoto
+                  resta un messaggio vuoto
+                </li>
+                <li>
+                  Serve automazione a valle: senza changelog generato è solo
+                  cerimonia
+                </li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo"
+              >La dimensione della pull request conta più del revisore</span
+            >
+          </h4>
+          <p>
+            È la costante più solida che si osserva nelle squadre: oltre le due
+            o trecento righe la qualità della review crolla, perché
+            l'attenzione non regge e chi legge comincia ad approvare invece che
+            a leggere. Una PR piccola torna indietro con commenti veri; una PR
+            enorme torna indietro con un pollice in su. Il prezzo di tenerle
+            piccole è che il lavoro va spezzato in più rami dipendenti l'uno
+            dall'altro — e qui torna utile <code>rebase.updateRefs</code>, che
+            quando rifai il rebase della base sposta da solo tutte le etichette
+            impilate sopra, invece di lasciartele a mezz'aria.
+          </p>
+        </aside>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Il motivo per cui in Git i messaggi di commit hanno quella forma —
+            riga breve, riga vuota, corpo giustificato a 72 colonne — è che Git
+            è nato per una mailing list. Nel flusso del kernel Linux una patch
+            si manda per email con <code>git format-patch</code>, si discute
+            rispondendo al messaggio e si applica con <code>git am</code>: il
+            messaggio di commit <em>era</em> l'oggetto e il corpo della mail, e
+            la sua qualità era la qualità della proposta. Le pull request hanno
+            preso il posto delle email, ma la forma è rimasta, e con lei
+            l'abitudine culturale che la rendeva sensata: il codice si giustifica
+            a parole, non si consegna e basta.
+          </p>
+        </aside>
+      </main>
+
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Un commit è una fotografia dell'intero albero, indirizzata dall'hash
+            del proprio contenuto: il diff che vedi viene calcolato, non letto.
+          </li>
+          <li>
+            Git non modifica mai un oggetto. Fa solo due cose: creare oggetti
+            nuovi e spostare etichette — e ogni comando «pericoloso» è una
+            combinazione di quelle due.
+          </li>
+          <li>
+            Un ramo è un file da 41 byte, <code>HEAD</code> indica
+            un'etichetta, e <code>origin/main</code> è una fotografia del server
+            vecchia quanto il tuo ultimo <code>fetch</code>.
+          </li>
+          <li>
+            I tre alberi — HEAD, index, working tree — spiegano
+            <code>status</code>, <code>add</code>, <code>restore</code> e le tre
+            facce di <code>reset</code> senza bisogno di ricordarle a memoria.
+          </li>
+          <li>
+            Merge conserva la storia, rebase la riscrive creando commit nuovi:
+            da qui la regola d'oro, e da qui
+            <code>--force-with-lease --force-if-includes</code> al posto di
+            <code>--force</code>.
+          </li>
+          <li>
+            <code>fetch</code> è sempre sicuro, <code>rebase --abort</code>
+            rimette tutto com'era, e il reflog sa dov'eri: l'unica cosa
+            davvero perduta è ciò che non è mai diventato un oggetto.
+          </li>
+          <li>
+            <code>bisect run</code>, <code>log -S</code>, <code>log -L</code> e
+            <code>range-diff</code> sono strumenti di indagine, ed è lì che il
+            repository ripaga la disciplina di commit atomici e messaggi che
+            spiegano il perché.
+          </li>
+        </ul>
+      </section>
+
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../index.html"
+              >La code review come tecnica: cosa cerca davvero chi legge, e in
+              che ordine</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Trunk-based development, feature flag e la differenza fra
+              <em>deploy</em> e <em>release</em></a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Repository enormi: partial clone, sparse checkout e perché i
+              monorepo hanno bisogno di altri attrezzi</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+    <script src="../assets/segno.js"></script>
+    <script src="../assets/lezione.js"></script>
+  </body>
+</html>
