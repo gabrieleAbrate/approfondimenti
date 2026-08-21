@@ -49,6 +49,8 @@
       }
       .flusso li::before {
         content: counter(passo);
+        grid-column: 1;
+        grid-row: 1;
         font-family: var(--mono);
         font-size: 12px;
         font-weight: 700;
@@ -61,7 +63,11 @@
         place-items: center;
         margin-top: 3px;
       }
+      /* Etichetta e testo sono due grid item distinti: senza collocarli
+         entrambi nella seconda colonna, il testo finisce sotto il pallino e
+         va a capo a ogni parola. */
       .flusso .chi {
+        grid-column: 2;
         display: block;
         font-family: var(--mono);
         font-size: 12px;
@@ -69,6 +75,8 @@
         margin-bottom: 2px;
       }
       .flusso .cosa {
+        grid-column: 2;
+        display: block;
         font-family: var(--sans);
         font-size: 15px;
         line-height: 1.55;
