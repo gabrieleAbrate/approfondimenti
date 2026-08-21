@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chi fa cosa, e perché quel nome esiste · Approfondimenti</title>
+
+    <link rel="stylesheet" href="../assets/lezioni.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+
+    <script type="application/json" id="meta">
+      {
+        "numero": 11,
+        "titolo": "Chi fa cosa, e perché quel nome esiste",
+        "sottotitolo": "La mappa dei mestieri dell'informatica",
+        "area": "mestiere",
+        "tag": ["mestiere", "carriera", "ruoli", "magistrale", "mercato"],
+        "data": "2026-08-21",
+        "minuti": 30,
+        "sommario": "I nomi dei ruoli non sono gergo arbitrario: ognuno segna il punto in cui una complessità è diventata un lavoro a tempo pieno. I tre assi che separano i mestieri più del linguaggio, dieci schede su cosa si fa davvero nella giornata, che cosa compra e cosa non compra una magistrale, il paradosso di un mercato che cerca sessantamila persone e non assume i junior, e la regola che dice quali ruoli sopravviveranno."
+      }
+    </script>
+
+    <style>
+      /* REGOLE LOCALI — le schede dei ruoli.
+         Ogni ruolo è una <section class="scheda">: il nome, una riga di
+         definizione, poi quattro voci sempre uguali e sempre nello stesso
+         ordine. Fisse di proposito: due schede si confrontano scorrendo con
+         l'occhio in verticale, invece di rileggerle per intero. */
+
+      .scheda {
+        margin: var(--s4) 0;
+        padding: var(--s3) var(--s3) var(--s3);
+        background: var(--fondo-2);
+        border: 1px solid var(--filo);
+        border-left: 3px solid var(--accento);
+        border-radius: 4px;
+      }
+      .scheda h3 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.25;
+        color: var(--accento);
+      }
+      .scheda h3 .orig {
+        display: inline-block;
+        margin-left: 8px;
+        font-family: var(--serif);
+        font-size: 15px;
+        font-weight: 400;
+        font-style: italic;
+        color: var(--testo-tenue);
+      }
+      .scheda .definizione {
+        margin: 8px 0 0;
+        font-family: var(--serif);
+        font-size: 17px;
+        font-style: italic;
+        line-height: 1.55;
+        color: #4a4740;
+        text-wrap: pretty;
+      }
+
+      /* Le etichette sono maiuscoletto piccolo, non titoli: devono farsi
+         trovare dall'occhio senza competere col nome del ruolo. */
+      .scheda dl {
+        margin: var(--s2) 0 0;
+      }
+      .scheda dt {
+        margin-top: var(--s2);
+        font-family: var(--sans);
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--accento);
+      }
+      .scheda dd {
+        margin: 3px 0 0;
+        padding-left: 0;
+        font-size: 17px;
+        line-height: 1.6;
+      }
+      .scheda dd:first-of-type ~ dd {
+        text-wrap: pretty;
+      }
+
+      /* I ruoli di contorno non meritano una scheda intera: stanno in un
+         elenco a definizioni, senza cornice. */
+      .contorno {
+        margin: var(--s3) 0 var(--s5);
+        padding-left: 0;
+      }
+      .contorno div {
+        padding: var(--s2) 0;
+        border-top: 1px solid var(--filo);
+      }
+      .contorno div:last-child {
+        border-bottom: 1px solid var(--filo);
+      }
+      .contorno dt {
+        margin: 0;
+        font-size: 17px;
+        color: var(--accento);
+      }
+      .contorno dd {
+        margin: 4px 0 0;
+        padding-left: 0;
+      }
+
+      @media (max-width: 640px) {
+        .scheda {
+          padding: var(--s2);
+        }
+        .scheda h3 .orig {
+          display: block;
+          margin: 2px 0 0;
+        }
+      }
+
+      @media print {
+        .scheda,
+        .contorno div {
+          break-inside: avoid;
+        }
+        .scheda {
+          background: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <article class="pagina">
+      <!-- ================= TESTATA ================= -->
+      <header class="testata">
+        <p class="occhiello">
+          <a href="../index.html">Approfondimenti</a> · Mestiere ·
+          <span class="numero">Lezione 11</span>
+        </p>
+
+        <h1>Chi fa cosa, e perché quel nome esiste</h1>
+
+        <p class="sottotitolo">La mappa dei mestieri dell'informatica</p>
+
+        <p class="meta">
+          <time datetime="2026-08-21">21 agosto 2026</time>
+          <span class="sep">·</span>
+          <span>30 min di lettura</span>
+          <span class="sep">·</span>
+          <span class="tag">mestiere</span>
+          <span class="tag">carriera</span>
+          <span class="tag">ruoli</span>
+          <span class="tag">magistrale</span>
+          <span class="tag">mercato</span>
+        </p>
+      </header>
+
+      <!-- ================= CAPPELLO ================= -->
+      <div class="cappello">
+        <p>
+          Nessuna azienda cerca «un informatico». Cerca un backend engineer che
+          abbia già visto un sistema distribuito rompersi, o un frontend capace
+          di tenere in piedi un design system, o un SRE che abbia fatto almeno
+          un turno di reperibilità e sia sopravvissuto. I nomi sembrano gergo
+          arbitrario da imparare a memoria — e invece sono fossili: ognuno segna
+          il punto esatto in cui una certa complessità è cresciuta tanto da
+          meritare una persona a tempo pieno.
+        </p>
+        <p>
+          Questa lezione non è un catalogo di professioni. È il metodo per
+          leggere quel fossile: capire da dove nasce un ruolo, quali tre
+          dimensioni lo separano davvero dagli altri, che cosa compra (e che
+          cosa non compra) una magistrale, e perché nello stesso mercato in cui
+          mancano sessantamila persone i neolaureati fanno fatica a entrare.
+          Alla fine, davanti a un nome di ruolo che nel 2026 non esiste ancora,
+          dovresti saper dedurre da solo che cosa fa e se durerà.
+        </p>
+      </div>
+
+      <main class="corpo">
+        <!-- ============================================================ 1 -->
+        <h2>Ogni nome di ruolo è una complessità che è diventata un lavoro</h2>
+
+        <p>
+          Per i primi vent'anni dell'informatica il mestiere era uno solo. Anzi:
+          la divisione del lavoro che esisteva — fra chi progettava l'algoritmo
+          su carta e chi lo <em>codificava</em> in linguaggio macchina — oggi
+          non esiste più da nessuna parte. È la prima cosa da tenere a mente
+          leggendo qualunque mappa dei ruoli: <strong>nessuna di queste caselle
+          è eterna</strong>, e alcune di quelle che oggi sembrano ovvie fra
+          quindici anni suoneranno come «webmaster».
+        </p>
+
+        <p>
+          I ruoli si sono moltiplicati per un motivo preciso, ed è sempre lo
+          stesso: una certa complessità è cresciuta finché tenerla nella stessa
+          testa di tutto il resto è diventato più costoso che darle una testa
+          sua. Non è una decisione presa a tavolino da qualcuno: è una soglia
+          economica che viene superata, e il nome arriva dopo, a cose fatte.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Il <em>frontend</em> non esisteva come mestiere prima del 2005.
+            La pagina la costruiva il server, il browser la mostrava e basta: un
+            «web designer» scriveva HTML e CSS, un «programmatore» faceva il
+            resto. Poi sono arrivati le chiamate asincrone, jQuery, e infine le
+            applicazioni a pagina singola — e il browser ha smesso di essere un
+            visualizzatore per diventare un <em>runtime</em>, con uno stato
+            proprio, un ciclo di vita, un modello a eventi e una gestione della
+            memoria. A quel punto tenere insieme «quello che l'utente vede» era
+            diventato un lavoro a tempo pieno, e la parola è comparsa da sola,
+            per necessità, non per moda.
+          </p>
+        </div>
+
+        <aside class="box box--perche">
+          <h4>
+            Perché
+            <span class="titolo"
+              >Un ruolo nasce quando due teste costano meno di due
+              competenze</span
+            >
+          </h4>
+          <p>
+            Specializzarsi non è gratis: due persone devono parlarsi, allinearsi,
+            e ogni confine fra ruoli è un punto in cui l'informazione si perde.
+            La specializzazione conviene solo quando
+            <strong
+              >il costo di tenere due competenze profonde nella stessa testa
+              supera il costo di far parlare due teste</strong
+            >. Ed è per questo che i ruoli si <em>fondono</em> nelle aziende
+            piccole (dove il costo di coordinamento è quasi zero, e infatti lì
+            «full-stack» è la norma) e si <em>frantumano</em> in quelle grandi,
+            dove nessuno può conoscere tutto e il coordinamento è già un
+            mestiere a sé. Lo stesso identico lavoro, in due contesti diversi, si
+            chiama in due modi diversi — e questo spiega metà della confusione
+            che trovi negli annunci.
+          </p>
+        </aside>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            DevOps nasce da un litigio, non da una tecnologia. Fino agli anni
+            2000 gli sviluppatori erano premiati per il cambiamento — nuove
+            funzionalità, in fretta — e i sistemisti per la stabilità: due
+            incentivi esattamente opposti puntati sullo stesso sistema, con un
+            muro in mezzo. Nel 2008 Patrick Debois organizza a Toronto una
+            sessione su «agile infrastructure»; nel 2009 alla conferenza
+            Velocity, John Allspaw e Paul Hammond presentano
+            <em>10+ Deploys per Day: Dev and Ops Cooperation at Flickr</em>, e la
+            cosa esplode. La proposta era smettere di premiare due gruppi in modo
+            opposto. Il mercato, con una certa ironia, ne ha fatto un titolo di
+            lavoro — cioè ha preso la cura per il muro e l'ha usata per costruire
+            un altro muro.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">«DevOps» non è un mestiere, era una cura</span>
+          </h4>
+          <p>
+            Se in un annuncio leggi «cerchiamo un DevOps», nove volte su dieci
+            intendono «cerchiamo qualcuno che tenga in piedi la nostra
+            infrastruttura»: un sistemista che sa Terraform e Kubernetes. È un
+            lavoro serio e ben pagato, ma non è ciò che quella parola proponeva.
+            I nomi corretti per quel lavoro, oggi, sono
+            <dfn>SRE</dfn> — chi risponde dell'affidabilità con metodi da
+            ingegneria del software — e <dfn>platform engineer</dfn> — chi
+            costruisce la piattaforma interna che gli sviluppatori usano da soli.
+            Impara a fare mentalmente questa traduzione: leggere gli annunci per
+            quello che <em>descrivono</em>, non per come si intitolano, è la
+            prima competenza di orientamento che ti serve.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 2 -->
+        <h2>I tre assi che separano i mestieri più del linguaggio</h2>
+
+        <p>
+          Chiedere «che linguaggio usi?» per capire che lavoro fa qualcuno è
+          come chiedere a un medico che marca di bisturi adopera. Il linguaggio
+          è lo strumento più visibile e il meno significativo. Quello che
+          davvero distingue un mestiere dall'altro sono tre cose, e conviene
+          impararle come assi, perché reggono anche per i ruoli che non
+          conosci.
+        </p>
+
+        <h3>Primo asse: quale imprevedibile fronteggi</h3>
+
+        <p>
+          Ogni ruolo ha un nemico, ed è il nemico a decidere come pensi. Il
+          frontend ha l'utente e il browser: mille combinazioni di schermo,
+          rete, dita e attenzione. Il backend ha lo stato condiviso e la
+          concorrenza: due cose vere allo stesso momento che non dovrebbero
+          esserlo. L'SRE ha la macchina fisica e il picco di traffico. Il data
+          engineer ha il dato sporco, che arriva quando vuole e nel formato che
+          vuole. Il security engineer ha l'unico avversario che
+          <strong>ragiona e si adatta</strong>: è una differenza qualitativa,
+          non di grado, perché tutti gli altri nemici sono al più caotici,
+          mentre il suo è intelligente.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Stesso identico sintomo: «il totale del carrello a volte è
+            sbagliato». Per il frontend è uno stato duplicato nell'interfaccia,
+            che si aggiorna in due punti e non in un terzo. Per il backend è una
+            race condition fra due richieste che arrivano insieme sulla stessa
+            riga. Per il data engineer è un ordine che entra due volte nella
+            pipeline delle vendite perché il file di ieri è stato rielaborato.
+            Per il security engineer è un utente che ha capito come farsi
+            applicare due volte lo stesso sconto. Quattro diagnosi diverse, tutte
+            plausibili: sono quattro mestieri, non quattro livelli di bravura.
+          </p>
+        </div>
+
+        <h3>Secondo asse: quanto dura il ciclo di feedback</h3>
+
+        <p>
+          Il frontend salva il file e vede il risultato in mezzo secondo. Il
+          backend aspetta la suite di test: minuti. Il mobile aspetta la
+          revisione dello store: giorni. Il machine learning engineer aspetta un
+          addestramento: ore, e poi scopre che la metrica non misurava quello
+          che sperava. L'embedded aspetta di riprogrammare il dispositivo. L'SRE
+          ha il ciclo peggiore di tutti: l'esperimento più informativo del suo
+          mestiere è l'incidente, e non si può programmare.
+        </p>
+
+        <p>
+          È un asse molto più importante di quanto sembri, perché
+          <strong>plasma il metodo</strong>. Dove il ciclo è corto si prova:
+          cambia, guarda, cambia ancora, e il ragionamento è quasi uno spreco.
+          Dove il ciclo è lungo si ragiona prima, si scrive prima, si simula
+          prima — perché sbagliare costa un pomeriggio. Chi ama provare e chi
+          ama ragionare prima non sono la stessa persona, e questa, molto più di
+          «ti piace la matematica?», è la vera domanda di orientamento.
+        </p>
+
+        <h3>Terzo asse: quanto costa sbagliare</h3>
+
+        <p>
+          Un errore di CSS si corregge e si ridistribuisce in dieci minuti. Una
+          migrazione di database sbagliata cancella dati veri di persone vere.
+          Un firmware difettoso su duecentomila dispositivi è un richiamo dal
+          mercato. Una chiave privata finita in un commit pubblico non si
+          «annulla»: si ruota tutto e si spera. Il costo dell'errore decide
+          quanta <em>cerimonia</em> c'è attorno al lavoro — code review
+          obbligatorie, finestre di rilascio, approvazioni, firme. Chi trova la
+          cerimonia insopportabile deve stare in basso su questo asse; chi trova
+          insopportabile il caos, in alto. Nessuna delle due è la posizione
+          giusta: sono due tolleranze diverse.
+        </p>
+
+        <figure>
+          <svg
+            viewBox="0 0 460 300"
+            width="460"
+            height="300"
+            role="img"
+            aria-label="Mappa di otto ruoli su due assi: in orizzontale la lunghezza del ciclo di feedback, dai secondi ai giorni; in verticale il costo di un errore, dal reversibile all'irreversibile. In basso a sinistra il frontend, in alto a destra sicurezza ed embedded."
+          >
+            <!-- assi -->
+            <g stroke="#6B6862" stroke-width="1.5" fill="none">
+              <path d="M 80 262 L 425 262" />
+              <path d="M 80 262 L 80 48" />
+            </g>
+            <g fill="#6B6862">
+              <path d="M 425 262 l -8 -4 l 0 8 z" />
+              <path d="M 80 48 l -4 8 l 8 0 z" />
+            </g>
+
+            <!-- nomi degli assi -->
+            <g font-family="Inter, sans-serif" font-size="13" fill="#6B6862">
+              <text x="86" y="40">costo dell'errore</text>
+              <text x="425" y="284" text-anchor="end">ciclo di feedback</text>
+            </g>
+            <g font-family="Inter, sans-serif" font-size="11.5" fill="#9a968e">
+              <text x="88" y="256">secondi</text>
+              <text x="425" y="256" text-anchor="end">giorni</text>
+            </g>
+
+            <!-- punti -->
+            <g fill="#1B4D6B">
+              <circle cx="110" cy="240" r="5.5" />
+              <circle cx="170" cy="195" r="5.5" />
+              <circle cx="205" cy="105" r="5.5" />
+              <circle cx="250" cy="165" r="5.5" />
+              <circle cx="300" cy="130" r="5.5" />
+              <circle cx="345" cy="215" r="5.5" />
+              <circle cx="340" cy="98" r="5.5" />
+              <circle cx="415" cy="62" r="5.5" />
+            </g>
+
+            <!-- etichette -->
+            <g
+              font-family="Inter, sans-serif"
+              font-size="13"
+              font-weight="600"
+              fill="#1c1b19"
+            >
+              <text x="110" y="259" text-anchor="middle">frontend</text>
+              <text x="170" y="214" text-anchor="middle">backend</text>
+              <text x="205" y="90" text-anchor="middle">SRE / platform</text>
+              <text x="250" y="184" text-anchor="middle">data engineer</text>
+              <text x="300" y="115" text-anchor="middle">mobile</text>
+              <text x="345" y="234" text-anchor="middle">ML engineer</text>
+              <text x="340" y="83" text-anchor="middle">sicurezza</text>
+              <text x="400" y="66" text-anchor="end">embedded</text>
+            </g>
+          </svg>
+          <figcaption>
+            Le posizioni sono indicative, non misurate: servono a mostrare che
+            i mestieri si dispongono lungo una diagonale. In basso a sinistra si
+            impara provando; in alto a destra si impara pensando, perché provare
+            costa troppo.
+          </figcaption>
+        </figure>
+
+        <p>
+          Il terzo asse — <em>quale nemico</em> — non sta nel disegno perché non
+          è una quantità: è una categoria. Ma è quello che conta di più nella
+          scelta, perché è l'unico dei tre che non cambia mai. Puoi passare da un
+          ciclo corto a uno lungo, e ci si abitua. Passare dal combattere il
+          caos al combattere una persona è un altro lavoro.
+        </p>
+
+        <p>
+          E c'è una conseguenza che vale la pena anticipare, perché torna fra
+          due sezioni:
+          <strong
+            >una magistrale non sceglie un ruolo, sceglie un asse</strong
+          >. Un percorso di ottimizzazione e statistica non ti rende «machine
+          learning engineer»: ti rende capace di stare dove il feedback è lungo
+          e il nemico sono i dati. Quale titolo di lavoro ci scriveranno sopra,
+          lo decidono altri.
+        </p>
+
+        <!-- ============================================================ 3 -->
+        <h2>Le schede: che cosa si fa davvero, ruolo per ruolo</h2>
+
+        <p>
+          Ogni scheda ha quattro voci fisse. Leggi soprattutto <em>la
+          giornata</em>: la definizione di un ruolo la trovi ovunque, la
+          giornata no, ed è l'unica cosa che ti dice se lo sopporteresti. Nota
+          anche che <em>cosa devi sapere</em> non elenca quasi mai tecnologie,
+          ma capacità: le tecnologie cambiano nome ogni tre anni, le capacità
+          no.
+        </p>
+
+        <section class="scheda">
+          <h3>Frontend engineer <span class="orig">sviluppo dell'interfaccia</span></h3>
+          <p class="definizione">
+            Rende vero su mille schermi diversi ciò che qualcuno ha disegnato su
+            uno solo.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Molto meno «colorare bottoni» di quanto si creda. Si discute col
+              designer nei punti in cui il disegno non regge — e se il nome fosse
+              lungo sessanta caratteri? e se la rete è lenta? e chi naviga con la
+              sola tastiera? — e poi si combatte con la difficoltà vera del
+              mestiere, che è <strong>lo stato dell'interfaccia</strong>: quali
+              dati sono freschi e quali stantii, che cosa mostrare mentre carica,
+              che cosa fare se fallisce a metà, come non far vedere all'utente
+              due verità diverse in due angoli dello schermo.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Il modello a eventi e il ciclo di rendering del browser; la gestione
+              dello stato asincrono (cache, invalidazione, aggiornamenti
+              ottimistici); CSS <em>sul serio</em>, cioè layout, cascata e
+              contenimento, non le classi copiate; accessibilità, che dal giugno
+              2025 in Europa è anche un obbligo di legge e non più solo buona
+              educazione; e abbastanza gusto da accorgerti quando una cosa è
+              brutta.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Nessuna magistrale in particolare, ed è onesto dirlo. Se ne vuoi
+              una coerente: interazione uomo-macchina, o computer grafica se
+              punti al 3D e alla visualizzazione. Qui, più che in ogni altro
+              ruolo, il portfolio pesa più del titolo — perché il tuo lavoro si
+              può guardare.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Ottieni il ciclo di feedback più corto e gratificante
+              dell'informatica, e il lavoro più visibile che esista. In cambio è
+              anche il più esposto alle mode dei framework e il più svalutato da
+              chi non lo capisce — inclusi molti colleghi.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>Backend engineer <span class="orig">sviluppo lato server</span></h3>
+          <p class="definizione">
+            Custodisce lo stato condiviso, e risponde della verità dei dati.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Modellare — che cos'<em>è</em> un ordine? può esistere senza
+              cliente? — e progettare interfacce che sopravvivano a chi le userà
+              in modi che non avevi previsto. Poi: scrivere query e scoprire
+              perché sono lente, decidere cosa succede quando due richieste
+              arrivano insieme, e soprattutto gestire i
+              <strong>fallimenti parziali</strong>, che sono il cuore del
+              mestiere: il pagamento è passato, l'email di conferma no, e adesso?
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Database per davvero — indici, transazioni, livelli di isolamento —
+              e non solo l'ORM che li nasconde; concorrenza; HTTP e i protocolli
+              di rete; disegno di API; sistemi distribuiti quando il sistema
+              cresce; e la capacità politica di dire «no» a un requisito che
+              renderà i dati incoerenti per sempre.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              È il proseguimento più diretto di una triennale in informatica:
+              basi di dati avanzate, sistemi distribuiti, ingegneria del
+              software. La magistrale aiuta ma non è una porta chiusa senza.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              È il ruolo più portabile e più assumibile del settore, e quello in
+              cui la competenza si <em>accumula</em> invece di scadere: quello
+              che capisci delle transazioni nel 2026 varrà nel 2040. In cambio,
+              il tuo lavoro è invisibile finché non si rompe — e quando si rompe
+              è visibilissimo.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>Full-stack engineer <span class="orig">tutta la fetta</span></h3>
+          <p class="definizione">
+            La stessa persona attraversa la funzionalità intera, dal bottone alla
+            tabella.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Una funzionalità per volta, senza passare la palla a nessuno:
+              schermata, endpoint, query, rilascio. Nelle aziende piccole non è
+              un superpotere, è semplicemente come si lavora quando siete in
+              quattro.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Entrambe le liste qui sopra, a una profondità inferiore — ed è
+              esattamente il punto delicato del ruolo.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>Come il backend; nessuna magistrale specifica.</dd>
+            <dt>Il patto</dt>
+            <dd>
+              Sei autonomo e consegni da solo: in una startup vali doppio, e sei
+              la persona che rende possibile un prodotto con tre sviluppatori. In
+              cambio, oltre una certa dimensione rischi di diventare quello che
+              nessuno chiama quando il problema è difficile.
+            </dd>
+          </dl>
+        </section>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Full-stack non vuol dire due lavori</span>
+          </h4>
+          <p>
+            Vuol dire un lavoro con i confini più larghi e il fondo più basso, e
+            va benissimo — a patto di saperlo. La versione sana del full-stack è
+            «profondo in uno, competente nell'altro»: sai davvero il backend e
+            sai muoverti nel frontend senza fare danni, o viceversa. La versione
+            che non regge è «metà e metà», perché il mercato paga la profondità e
+            perché a un certo punto arriverà un problema che richiede
+            <em>fondo</em> — e lì non basta cavarsela.
+          </p>
+        </aside>
+
+        <section class="scheda">
+          <h3>Mobile engineer <span class="orig">iOS, Android</span></h3>
+          <p class="definizione">
+            Scrive per un computer che sta in tasca a qualcuno e che non può
+            raggiungere.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Batteria, memoria, rete che va e viene mentre l'utente cammina. E
+              soprattutto <strong>le versioni</strong>: il tuo codice gira
+              contemporaneamente su un telefono di sei anni fa e sull'ultimo
+              uscito, e una release sbagliata resta installata finché la persona
+              non decide di aggiornare — cosa che potrebbe non fare mai.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Il ciclo di vita dell'app e del sistema operativo che ci sta sotto;
+              la sincronizzazione <em>offline-first</em>, che è la vera
+              difficoltà tecnica del mestiere; un linguaggio per piattaforma
+              (Swift, Kotlin) oppure un multipiattaforma (Flutter, React Native,
+              Kotlin Multiplatform); e le regole degli store, che sono un vincolo
+              di prodotto, non un dettaglio burocratico.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Nessuna magistrale specifica: interazione uomo-macchina, o sistemi
+              mobili ed embedded se ti interessa il lato basso.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Un mercato più piccolo del web ma anche molto meno affollato, con
+              competenze che restano rare. In cambio dipendi dalle regole di due
+              aziende che possono cambiarle quando vogliono, e l'hanno già fatto.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>
+            SRE e platform engineer
+            <span class="orig">quello che gli annunci chiamano «DevOps»</span>
+          </h3>
+          <p class="definizione">
+            Fa in modo che il codice degli altri arrivi in produzione e ci resti.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Molto codice, ma dichiarativo: Terraform, manifesti di Kubernetes,
+              pipeline di integrazione continua. Molta osservabilità — pannelli,
+              soglie di allarme, log da leggere all'indietro. E i turni di
+              reperibilità, cioè la parte che non ti raccontano al colloquio:
+              settimane in cui il telefono può suonare alle tre di notte perché
+              qualcosa che hai costruito non sta rispondendo.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Linux vero (processi, rete, filesystem, segnali), reti, container e
+              orchestrazione, infrastruttura come codice, osservabilità; il
+              concetto di <dfn>SLO</dfn> ed <dfn>error budget</dfn>, cioè un
+              numero concordato che dice quanto ti è permesso rompere prima di
+              dover fermare le novità; e la capacità di scrivere un post-mortem
+              che spiega i fatti senza cercare un colpevole.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Sistemi operativi, reti, sistemi distribuiti, cloud computing. È il
+              ruolo più «da sistemi» di tutti, e una magistrale in quell'area si
+              vede subito nel lavoro.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Fra i più pagati e i più richiesti, e difficile da automatizzare
+              perché vive di contesto: nessuno strumento sa com'è fatta la
+              <em>tua</em> infrastruttura. In cambio, la reperibilità è un costo
+              reale sulla vita privata, e sei l'unico ruolo il cui successo
+              coincide con il non accadere di niente — il che rende difficile
+              farsi notare.
+            </dd>
+          </dl>
+        </section>
+
+        <p>
+          Vale la pena vedere che cosa sia, concretamente, «il codice» di questo
+          mestiere, perché è l'aspetto che sorprende di più chi arriva dallo
+          sviluppo applicativo: non ci sono algoritmi.
+        </p>
+
+        <div class="codice" data-lang="yaml">
+          <pre><code><span class="c"># platform/servizi/checkout/deploy.yaml</span>
+<span class="f">apiVersion</span>: apps/v1
+<span class="f">kind</span>: Deployment
+<span class="f">metadata</span>:
+  <span class="f">name</span>: checkout
+<span class="f">spec</span>:
+  <span class="f">replicas</span>: <span class="n">3</span>
+  <span class="f">template</span>:
+    <span class="f">spec</span>:
+      <span class="f">containers</span>:
+        - <span class="f">name</span>: checkout
+          <span class="f">image</span>: registry.interno/checkout:<span class="s">1.14.2</span>
+          <span class="f">resources</span>:
+            <span class="f">requests</span>: { <span class="f">cpu</span>: <span class="s">"250m"</span>, <span class="f">memory</span>: <span class="s">"512Mi"</span> }
+            <span class="evid"><span class="f">limits</span>:   { <span class="f">cpu</span>: <span class="s">"1"</span>,    <span class="f">memory</span>: <span class="s">"512Mi"</span> }</span>
+          <span class="f">readinessProbe</span>:
+            <span class="f">httpGet</span>: { <span class="f">path</span>: /salute, <span class="f">port</span>: <span class="n">8080</span> }
+            <span class="f">initialDelaySeconds</span>: <span class="n">5</span></code></pre>
+          <p class="didascalia">
+            Nessun algoritmo: solo la descrizione dichiarativa di come deve stare
+            in piedi il servizio di qualcun altro. La riga evidenziata è il tipo
+            di errore tipico del mestiere — mettere il limite di memoria uguale
+            alla richiesta sembra ordinato, e invece significa che al primo picco
+            il kernel uccide il processo invece di lasciarlo respirare. Non lo
+            scopri scrivendo il file: lo scopri alle tre di notte.
+          </p>
+        </div>
+
+        <section class="scheda">
+          <h3>Data engineer <span class="orig">ingegneria dei dati</span></h3>
+          <p class="definizione">
+            Costruisce i tubi in cui il dato scorre, e risponde di ciò che ne
+            esce.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Pipeline che prendono dati da sistemi che non controlli e li
+              portano dove servono, in un formato di cui qualcuno possa fidarsi
+              per decidere. Il grosso del lavoro non è il trasporto: è che il
+              dato è sporco, arriva in ritardo, arriva due volte, o cambia
+              formato senza che nessuno avvisi. E molte pipeline girano di notte,
+              quindi la rottura la scopri la mattina dopo, con la riunione alle
+              nove.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              SQL a un livello a cui all'università non si arriva — funzioni
+              finestra, piani di esecuzione, costi; modellazione (schemi a
+              stella, dimensioni che cambiano lentamente); sistemi distribuiti
+              per i dati e magazzini colonnari; orchestrazione; e i due concetti
+              che sono il cuore vero del mestiere,
+              <dfn>idempotenza</dfn> — rieseguire lo stesso pezzo non deve
+              cambiare il risultato — e <dfn>backfill</dfn> — ricalcolare il
+              passato senza rompere il presente.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Basi di dati, big data, sistemi distribuiti. Una magistrale in data
+              science va bene solo se ha abbastanza sistemi dentro, non solo
+              statistica.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Domanda altissima e concorrenza reale bassa: in Italia il 77% delle
+              grandi aziende dichiara di non riuscire a trovare questi profili.
+              In cambio è un lavoro di infrastruttura, quindi invisibile, e con
+              il ciclo di feedback lento di chi deve aspettare che la pipeline
+              finisca per sapere se aveva ragione.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>
+            Data scientist e ML engineer
+            <span class="orig">sono due mestieri, non uno</span>
+          </h3>
+          <p class="definizione">
+            Uno risponde a domande con i dati; l'altro tiene in vita un sistema
+            che risponde da solo.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Il <strong>data scientist</strong> produce una decisione: analizza,
+              disegna esperimenti (i test A/B fatti bene, che è più difficile di
+              quanto sembri), stima, e poi deve convincere qualcuno che non
+              conosce la statistica. Il <strong>ML engineer</strong> produce un
+              sistema: quasi nessuno addestra modelli da zero, il lavoro vero è
+              la valutazione onesta, il recupero delle informazioni giuste da
+              dare in pasto al modello, la latenza, il costo per chiamata, e
+              accorgersi quando la qualità scivola perché il mondo è cambiato ma
+              il modello no.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Probabilità e statistica per davvero, algebra lineare,
+              ottimizzazione; per la parte engineering, tutto quello che serve a
+              un backend; e soprattutto <strong>come si costruisce una
+              valutazione che non ti stia mentendo</strong>, che è la competenza
+              genuinamente scarsa in questo campo.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Qui la magistrale conta davvero, ed è quasi un requisito
+              d'ingresso: è l'unico ruolo di questa lista in cui il fondo
+              matematico non lo recuperi lavorando. Sistemi intelligenti,
+              intelligenza artificiale, data science.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Il campo con più domanda e più soldi del momento, con carenze di
+              personale dichiarate ovunque. In cambio è anche il più esposto
+              all'entusiasmo collettivo, e il confine fra «AI engineer» e
+              «backend che chiama un'API a pagamento» è sottilissimo — la
+              differenza la fa solo la capacità di misurare.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>Security engineer <span class="orig">sicurezza applicativa e offensiva</span></h3>
+          <p class="definizione">
+            L'unico che lavora contro qualcuno che ragiona.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Dipende molto dal sottoruolo — <em>offensive</em> (test di
+              penetrazione, red team), <em>defensive</em> (SOC, risposta agli
+              incidenti), <em>application security</em> (rivedere codice e
+              disegno prima che escano), <em>GRC</em> (norme e conformità: meno
+              tecnico, e in Italia molto richiesto per via di NIS2). Trasversale
+              a tutti: leggere il lavoro di altri cercando <em>ciò che non
+              c'è</em>, modellare minacce, e scrivere per convincere qualcuno a
+              spendere soldi su un rischio che non si è ancora verificato.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Reti e crittografia — usarla correttamente, non inventarla —,
+              sistemi operativi, il web e i suoi vizi. E soprattutto
+              <strong>saper già costruire</strong>: non si difende bene un
+              sistema che non si saprebbe scrivere. È per questo che la sicurezza
+              è quasi sempre una seconda carriera, non una prima.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Una magistrale in cybersecurity, oppure una generalista con dentro
+              reti, crittografia e sistemi. Le certificazioni qui contano più che
+              altrove, ma dopo, non prima.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Carenza strutturale e stipendi sopra la media: l'Osservatorio del
+              Politecnico di Milano riporta che l'83% delle grandi organizzazioni
+              italiane fatica a trovare questi profili. In cambio si lavora sotto
+              pressione normativa e psicologica, e devi convincere l'azienda che
+              il tuo lavoro serviva <em>anche</em> negli anni in cui non è
+              successo niente.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>QA e test automation <span class="orig">SDET</span></h3>
+          <p class="definizione">
+            Progetta il modo in cui il software viene messo in dubbio.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Non «cliccare per vedere se si rompe»: quello è il ruolo che sta
+              sparendo. Il lavoro vero è progettare la strategia di verifica —
+              che cosa vale la pena automatizzare, quali test end-to-end tenere
+              (pochi: sono lenti e fragili), come rendere deterministico un test
+              che ogni tanto fallisce senza motivo, come tenere in piedi ambienti
+              di prova che somiglino davvero alla produzione.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              Programmare come uno sviluppatore, perché i test sono codice e
+              invecchiano come il codice; teoria del testing; abbastanza
+              infrastruttura da costruirti gli ambienti.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Ingegneria del software, verifica e validazione, metodi formali se
+              punti alla fascia alta (avionica, medicale, ferroviario: lì la
+              verifica è un mestiere serissimo e ben pagato).
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Va detto senza girarci intorno: è la sottocategoria
+              dell'ingegneria che gli strumenti automatici stanno assorbendo più
+              in fretta, e squadre che avevano tre-cinque persone di QA oggi ne
+              hanno una che supervisiona test generati. Il rovescio è che
+              <strong>chi resta sale di livello</strong>, da esecutore a
+              progettista della qualità, e in quella posizione è raro.
+            </dd>
+          </dl>
+        </section>
+
+        <section class="scheda">
+          <h3>Embedded e firmware <span class="orig">sistemi embedded</span></h3>
+          <p class="definizione">
+            Scrive per un computer che non ha uno schermo, e spesso nemmeno un
+            sistema operativo.
+          </p>
+          <dl>
+            <dt>La giornata</dt>
+            <dd>
+              Leggere datasheet di seicento pagine, parlare con un oscilloscopio,
+              contare i byte di RAM quando ne hai quattromila in tutto, e
+              inseguire un bug che compare una volta ogni tre giorni e sparisce
+              se aggiungi una riga di stampa — perché la riga di stampa cambia i
+              tempi, e il bug era nei tempi.
+            </dd>
+            <dt>Cosa devi sapere</dt>
+            <dd>
+              C, ancora e a lungo (Rust sta entrando sul serio, ma affianca);
+              architettura dei calcolatori; interrupt e vincoli di tempo reale;
+              protocolli seriali come I²C, SPI e CAN; consumo energetico, che
+              spesso è il requisito numero uno.
+            </dd>
+            <dt>Da dove ci si arriva</dt>
+            <dd>
+              Ingegneria informatica o elettronica, sistemi embedded, robotica. È
+              l'area in cui il confine con l'ingegneria è più sottile.
+            </dd>
+            <dt>Il patto</dt>
+            <dd>
+              Concorrenza bassissima, competenza che non scade (il C di quindici
+              anni fa vale ancora tutto), settori solidi e poco ciclici:
+              automotive, medicale, industriale, difesa. In cambio: stipendi
+              mediamente più bassi del web a parità di difficoltà, poco lavoro da
+              remoto — l'hardware sta in laboratorio — e il costo dell'errore più
+              alto della lista.
+            </dd>
+          </dl>
+        </section>
+
+        <h3>I ruoli che non scrivono codice, ma decidono quale codice scrivere</h3>
+
+        <p>
+          Non sono ruoli d'ingresso e non li sceglierai adesso, ma li incontrerai
+          dal primo giorno di stage e conviene sapere che cosa vogliono da te.
+        </p>
+
+        <dl class="contorno">
+          <div>
+            <dt>Product manager</dt>
+            <dd>
+              Decide <em>che cosa</em> si costruisce e in che ordine, e risponde
+              del fatto che serva a qualcuno. Non è il tuo capo, anche se spesso
+              sembra; è la persona con cui negozi lo <em>scope</em>.
+            </dd>
+          </div>
+          <div>
+            <dt>Designer (UX / UI)</dt>
+            <dd>
+              Due mestieri sotto un nome: la ricerca su come le persone usano la
+              cosa, e la forma che la cosa prende. Un buon rapporto col designer
+              è la metà del lavoro di un frontend.
+            </dd>
+          </div>
+          <div>
+            <dt>Engineering manager</dt>
+            <dd>
+              Ex sviluppatore che ora si occupa di persone: assunzioni, crescita,
+              conflitti, carichi. È un cambio di mestiere vero, non una
+              promozione lineare, e molti tornano indietro.
+            </dd>
+          </div>
+          <div>
+            <dt>Software architect</dt>
+            <dd>
+              Decide i confini fra i pezzi e paga il prezzo delle decisioni che
+              non si possono disfare. Più riunioni e documenti che codice; è il
+              ruolo in cui è più facile diventare irrilevante senza accorgersene,
+              perché ci si allontana da ciò che si sta davvero costruendo.
+            </dd>
+          </div>
+          <div>
+            <dt>Data analyst</dt>
+            <dd>
+              Vicino al data scientist ma più orientato al presente e al
+              business: SQL, cruscotti, domande poste bene. È una delle porte
+              d'ingresso più praticabili per chi vuole finire nei dati.
+            </dd>
+          </div>
+          <div>
+            <dt>Technical writer</dt>
+            <dd>
+              Scrive la documentazione, e nelle aziende dove esiste davvero è una
+              delle figure più preziose e meno riconosciute. Nicchia piccola,
+              concorrenza quasi nulla, e chi sa scrivere <em>e</em> programmare è
+              raro.
+            </dd>
+          </div>
+        </dl>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Come si legge un annuncio di lavoro</span>
+          </h4>
+          <p>
+            Salta il titolo e vai alle responsabilità: il titolo è marketing, le
+            responsabilità sono il contratto. Poi cerca tre segnali. Uno: la
+            lista di tecnologie: se è lunga venti voci, l'azienda non sa cosa
+            cerca oppure cerca una persona per tre lavori. Due: la presenza della
+            parola <em>reperibilità</em> o <em>on-call</em>, che cambia la qualità
+            della vita e va contrattata, non subìta. Tre: cosa <em>manca</em> — se
+            non si nomina mai il test, il rilascio o il monitoraggio, probabilmente
+            là dentro non esistono, e lo scoprirai tu.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 4 -->
+        <h2>Che cosa compra davvero una magistrale</h2>
+
+        <p>
+          La domanda «quale magistrale devo fare per diventare X» è posta male, e
+          il modo in cui è posta male è istruttivo. Nessuna magistrale rilascia
+          un ruolo. Ne comprano tre cose, però, e sono cose che dopo diventano
+          care.
+        </p>
+
+        <p>
+          <strong>Il fondo teorico che dopo non ti costruisci più.</strong> Non
+          perché sia impossibile, ma perché richiede mesi di studio
+          improduttivo, e dopo il primo lavoro quei mesi non esistono: nessuno
+          impara la teoria della misura la sera dopo cena, per tre mesi di fila,
+          mentre ha una scadenza il venerdì. Ecco perché la magistrale conta
+          moltissimo dove il fondo è matematico — machine learning, crittografia,
+          verifica formale, grafica, ricerca operativa — e conta poco dove la
+          competenza si accumula facendo, cioè frontend, backend, sistemi.
+        </p>
+
+        <p>
+          <strong>Due anni di tempo protetto per sbagliare.</strong> Puoi fare un
+          progetto che non deve rendere niente a nessuno. È un lusso che nel
+          lavoro non torna più.
+        </p>
+
+        <p>
+          <strong>Un segnale</strong>, che in Italia pesa più che altrove:
+          concorsi pubblici, grandi aziende strutturate, ricerca, e i visti di
+          lavoro se un giorno vorrai andartene — molti paesi contano i titoli a
+          punti, letteralmente.
+        </p>
+
+        <p>
+          Quindi la domanda giusta non è «quale magistrale per fare il backend»,
+          ma <strong>quale asse voglio saper reggere</strong>. Ed è una domanda a
+          cui si può rispondere guardando i programmi dei corsi, non i nomi dei
+          corsi di laurea.
+        </p>
+
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Dalla materia al mestiere: quali insegnamenti reggono quale asse, e
+            dove si finisce. I nomi dei corsi cambiano da ateneo ad ateneo — è
+            il contenuto che va guardato.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Il nemico</th>
+                  <th>Gli insegnamenti che lo reggono</th>
+                  <th>I ruoli che ne escono</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>I dati e l'incertezza</td>
+                  <td>
+                    Probabilità, statistica, ottimizzazione, algebra lineare,
+                    apprendimento automatico
+                  </td>
+                  <td>ML engineer, data scientist, ricerca</td>
+                </tr>
+                <tr>
+                  <td>Lo stato condiviso</td>
+                  <td>
+                    Basi di dati, sistemi distribuiti, ingegneria del software,
+                    concorrenza
+                  </td>
+                  <td>Backend, data engineer, architettura</td>
+                </tr>
+                <tr>
+                  <td>La macchina</td>
+                  <td>
+                    Sistemi operativi, reti, architetture, cloud, calcolo ad alte
+                    prestazioni
+                  </td>
+                  <td>SRE, platform, embedded, performance</td>
+                </tr>
+                <tr>
+                  <td>L'avversario</td>
+                  <td>
+                    Crittografia, sicurezza delle reti, analisi del malware,
+                    verifica
+                  </td>
+                  <td>Security engineer, application security, GRC</td>
+                </tr>
+                <tr>
+                  <td>Il linguaggio stesso</td>
+                  <td>
+                    Logica, semantica, compilatori, metodi formali, teoria dei
+                    tipi
+                  </td>
+                  <td>Linguaggi, tooling, verifica — nicchia piccola e pagata</td>
+                </tr>
+                <tr>
+                  <td>La percezione umana</td>
+                  <td>
+                    Interazione uomo-macchina, grafica, visualizzazione,
+                    accessibilità
+                  </td>
+                  <td>Frontend avanzato, UX engineering, grafica</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo"
+              >Scegliere la magistrale dal nome invece che dai corsi</span
+            >
+          </h4>
+          <p>
+            «Magistrale in intelligenza artificiale» è un titolo, non un
+            contenuto: due atenei con lo stesso nome possono avere programmi
+            lontanissimi, uno pieno di matematica e uno pieno di panoramiche sui
+            framework. L'unico modo serio di scegliere è aprire il piano degli
+            studi, guardare i singoli insegnamenti, e — se puoi — leggere i
+            titoli delle tesi degli ultimi due anni: le tesi dicono che cosa lì
+            dentro si sa fare davvero, molto meglio della presentazione del
+            corso.
+          </p>
+        </aside>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            E se non la faccio? È una scelta legittima e comunissima fuori
+            dall'Italia. Triennale più due anni di lavoro vero, in frontend,
+            backend o sistemi, spesso ti mette più avanti di chi esce dalla
+            magistrale — perché quei due anni contano come esperienza e la
+            magistrale no. Il conto si ribalta solo su machine learning, ricerca
+            e sicurezza avanzata, dove senza il fondo teorico non entri
+            proprio. E c'è una terza via che quasi nessuno nomina: la magistrale
+            si può fare dopo, o in parallelo a un lavoro. In Italia è più
+            faticoso che altrove, ma non è vietato.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 5 -->
+        <h2>
+          Il paradosso del mercato: mancano sessantamila persone e i junior non
+          entrano
+        </h2>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            <strong>Questa sezione è un'istantanea datata: agosto 2026.</strong>
+            I numeri qui sotto vengono da Anitec-Assinform, dal bollettino
+            Excelsior di Unioncamere, dall'Osservatorio Cybersecurity del
+            Politecnico di Milano, dalla <em>Stack Overflow Developer Survey</em>
+            e dalle rilevazioni retributive di Glassdoor. Fra sei mesi saranno
+            diversi e fra tre anni non varranno più niente: quello che va
+            imparato non è la cifra, è <em>il meccanismo che la muove</em>. La
+            cifra serve solo a rendere il meccanismo credibile.
+          </p>
+        </aside>
+
+        <p>
+          Due fatti, entrambi veri, che sembrano contraddirsi. Da una parte:
+          Anitec-Assinform stima per l'Italia un deficit annuo fra i 60.000 e i
+          100.000 professionisti ICT; il bollettino Excelsior di marzo 2026 dice
+          che il <strong>52% delle assunzioni di tecnici informatici è «di
+          difficile reperimento»</strong>; l'83% delle grandi organizzazioni non
+          trova profili di sicurezza, il 77% non trova data engineer. Dall'altra
+          parte: gli annunci per posizioni entry-level generaliste sono calati di
+          circa un quarto rispetto al picco del 2023, e la disoccupazione dei
+          neolaureati in informatica negli Stati Uniti è salita al 6-7%, cioè
+          sopra la media dei laureati.
+        </p>
+
+        <p>
+          La contraddizione si scioglie con una frase:
+          <strong
+            >il mercato non ha carenza di persone che sanno programmare. Ha
+            carenza di persone che sanno programmare qualcosa di preciso, da
+            almeno tre anni.</strong
+          >
+          La domanda è a forma di specialista, l'offerta è a forma di
+          generalista, e le due forme non si incastrano — indipendentemente da
+          quante persone ci siano su ciascun lato.
+        </p>
+
+        <h3>Che parte ha avuto l'AI, e che parte non ha avuto</h3>
+
+        <p>
+          Non ha fatto sparire il lavoro: ha compresso il <em>fondo della
+          scala</em>. Le attività che facevano da palestra ai principianti —
+          impalcature, CRUD, test di base, tradurre un mockup in HTML — oggi
+          costano quasi niente. Un'azienda che assumeva cinque junior oggi ne
+          assume due di livello medio con gli strumenti in mano e ottiene lo
+          stesso volume. Il lavoro c'è ancora, ma
+          <strong>è sparito il gradino d'ingresso</strong>, e nessuno ha ancora
+          ricostruito la scala.
+        </p>
+
+        <div class="esempio">
+          <p>
+            Vale la pena notare che è anche il fatto più instabile di tutta
+            questa lezione. Un settore che smette di formare junior si ritrova
+            senza senior fra sette anni, perché i senior si producono in un solo
+            modo: erano junior. Le aziende lo sanno, e alcune hanno già
+            ricominciato ad assumere per questo motivo. Quindi la fotografia del
+            2026 è un momento di transizione, non un nuovo equilibrio — ma è il
+            momento in cui tocca a te entrare, e va attraversato com'è.
+          </p>
+        </div>
+
+        <div class="tabella">
+          <p class="didascalia">
+            Retribuzioni indicative, agosto 2026. Per l'Italia è la RAL lorda
+            annua; per gli Stati Uniti la retribuzione media dichiarata, che
+            include componenti variabili. Le due colonne vengono da rilevazioni
+            diverse: servono a confrontare gli ordini di grandezza, non a fare
+            aritmetica.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ruolo</th>
+                  <th class="num">Italia — RAL media</th>
+                  <th class="num">Stati Uniti — media</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Junior, primo impiego</td>
+                  <td class="num">22 000 – 28 500 €</td>
+                  <td class="num">—</td>
+                </tr>
+                <tr>
+                  <td>Frontend</td>
+                  <td class="num">≈ 31 500 €</td>
+                  <td class="num">≈ 145 000 $</td>
+                </tr>
+                <tr>
+                  <td>Backend</td>
+                  <td class="num">≈ 32 000 €</td>
+                  <td class="num">≈ 175 000 $</td>
+                </tr>
+                <tr>
+                  <td>DevOps / SRE / cloud</td>
+                  <td class="num">≈ 38 750 €</td>
+                  <td class="num">≈ 189 000 $</td>
+                </tr>
+                <tr>
+                  <td>Data engineer</td>
+                  <td class="num">—</td>
+                  <td class="num">≈ 150 000 $</td>
+                </tr>
+                <tr>
+                  <td>Security engineer</td>
+                  <td class="num">—</td>
+                  <td class="num">≈ 150 000 $</td>
+                </tr>
+                <tr>
+                  <td>Embedded</td>
+                  <td class="num">—</td>
+                  <td class="num">≈ 132 500 $</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="box box--nota">
+          <h4>Nota</h4>
+          <p>
+            Il divario fra le due colonne è di quattro o cinque volte, e il costo
+            della vita non lo spiega: spiega forse un fattore due. Il resto è che
+            il mercato statunitense paga la leva — quanto valore muove una
+            persona — mentre quello italiano paga in larga parte l'anzianità e il
+            settore. La conseguenza pratica è netta:
+            <strong>la scelta che sposta più stipendio non è il ruolo, è il
+            cliente</strong>. Lavorare da remoto per un'azienda estera, o
+            trasferirsi, cambia la cifra più di qualunque specializzazione. Con
+            un'avvertenza onesta: il remoto internazionale è quasi sempre chiuso
+            ai junior, perché richiede autonomia dimostrata. È una leva che si
+            apre dopo tre o quattro anni, non subito.
+          </p>
+        </aside>
+
+        <aside class="box box--trappola">
+          <h4>
+            Trappola
+            <span class="titolo">Scegliere il ruolo dallo stipendio medio</span>
+          </h4>
+          <p>
+            La media di un ruolo è dominata dall'anzianità e dal settore, non dal
+            ruolo. Un backend in una banca a Milano e un backend in una software
+            house di provincia fanno lo stesso mestiere con ventimila euro di
+            differenza:
+            <strong
+              >la varianza dentro un ruolo è più grande della differenza fra
+              ruoli</strong
+            >. E c'è un motivo peggiore per non farlo: le classifiche degli
+            stipendi cambiano ogni cinque anni, la tua carriera dura quaranta.
+            Chi ha scelto data science nel 2016 perché era pagata bene, e non
+            perché gli interessava, quasi sempre non è rimasto.
+          </p>
+        </aside>
+
+        <!-- ============================================================ 6 -->
+        <h2>Quali ruoli sono morti, e la regola che lo spiega</h2>
+
+        <p>
+          Il modo migliore per capire se un mestiere durerà è guardare quelli che
+          non sono durati. Il campione è abbastanza ampio da vederci dentro uno
+          schema.
+        </p>
+
+        <div class="tabella tabella--etichette">
+          <p class="didascalia">
+            Ruoli che venti o trent'anni fa erano normali negli annunci di
+            lavoro, e dove sono finiti.
+          </p>
+          <div class="scorre">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ruolo di ieri</th>
+                  <th>Che cosa è successo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Webmaster</td>
+                  <td>
+                    Faceva server, HTML, grafica, contenuti e DNS. Si è dissolto
+                    in cinque ruoli quando ognuna di quelle cinque cose è
+                    cresciuta oltre la testa di una persona.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Sistemista</td>
+                  <td>
+                    Non morto: trasformato. Dall'installare macchine al
+                    descriverle in codice. Chi non ha fatto il salto è rimasto
+                    indietro, chi l'ha fatto oggi si chiama SRE o platform
+                    engineer e guadagna di più di prima.
+                  </td>
+                </tr>
+                <tr>
+                  <td>DBA</td>
+                  <td>
+                    Assorbito dai servizi gestiti in cloud, che fanno backup,
+                    repliche e messa a punto di base. Sopravvive dove il dato è
+                    critico e sta in casa — banche, sanità — e come parte del
+                    lavoro del data engineer.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Sviluppatore Flash</td>
+                  <td>
+                    Morto del tutto, ed è il caso di scuola: vedi il riquadro qui
+                    sotto.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Tester manuale</td>
+                  <td>
+                    Si sta contraendo adesso, sotto i nostri occhi, per lo stesso
+                    meccanismo che ha sciolto il webmaster: la parte
+                    meccanizzabile è stata meccanizzata.
+                  </td>
+                </tr>
+                <tr>
+                  <td>Prompt engineer</td>
+                  <td>
+                    Nato nel 2023 e già in dissoluzione: è diventato una
+                    competenza dentro altri ruoli, che è il destino normale delle
+                    abilità legate a uno strumento.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="box box--storia">
+          <h4>Da dove viene</h4>
+          <p>
+            Nel 2008 «sviluppatore Flash» era un mestiere pieno: richiestissimo,
+            ben pagato, con una comunità enorme. Nel 2010 Steve Jobs pubblica
+            <em>Thoughts on Flash</em> e decide che sull'iPhone non ci sarà; nel
+            2020 Adobe lo spegne definitivamente. Ma la parte interessante non è
+            la morte di una tecnologia: è che le persone si sono divise in due.
+            Chi aveva costruito la propria identità sullo <em>strumento</em> —
+            «io sono uno che sa ActionScript» — ha dovuto ricominciare da capo.
+            Chi l'aveva costruita sul <em>problema</em> — animazione,
+            interattività, linee del tempo, esperienza di gioco — è passato a
+            JavaScript, a Canvas o a Unity quasi senza accorgersene, portandosi
+            dietro tutto ciò che sapeva. Stessa tecnologia morta, due destini
+            diversi.
+          </p>
+        </aside>
+
+        <p>
+          Da qui si estrae una regola che vale come previsione:
+          <strong
+            >i ruoli legati a uno strumento muoiono con lo strumento; i ruoli
+            legati a una complessità sopravvivono e cambiano strumento.</strong
+          >
+          Il corollario pratico è immediato e riguarda anche come scrivi il
+          curriculum: la voce importante non è «React», è «so tenere insieme lo
+          stato di un'interfaccia complessa». La prima scade fra cinque anni, la
+          seconda no.
+        </p>
+
+        <p>
+          Applicata al 2026, la regola dice cose abbastanza precise.
+          <em>Prompt engineer</em> era un ruolo-strumento, e infatti si è
+          sciolto. <em>AI engineer</em> è un ruolo-complessità — il non
+          determinismo, la valutazione di un sistema che non ha una risposta
+          giusta, il costo per chiamata sono problemi veri e nuovi — quindi
+          resterà, magari cambiando nome. <em>Platform engineer</em> è un
+          ruolo-complessità (l'esperienza di sviluppo interna a un'azienda è un
+          problema che non sparisce) e resterà. Prova ad applicarla tu al
+          prossimo nome che ti capita di leggere: funziona quasi sempre.
+        </p>
+
+        <!-- ============================================================ 7 -->
+        <h2>Come si sceglie da qui, con quello che hai adesso in mano</h2>
+
+        <p>
+          Non si sceglie leggendo — nemmeno leggendo questa lezione, che al
+          massimo ti dà i nomi. Si sceglie provando, e per fortuna sei nella
+          fase della vita in cui provare costa pochissimo: nessuno ti chiede di
+          essere coerente con quello che hai detto l'anno scorso.
+        </p>
+
+        <aside class="box box--pratica">
+          <h4>
+            In pratica
+            <span class="titolo">Tre esperimenti che costano settimane</span>
+          </h4>
+          <p>
+            <strong>Uno.</strong> Porta un progetto fino alla produzione vera —
+            dominio, rilascio, qualcuno che lo usa oltre a te. Il valore non è il
+            progetto: è che scoprirai da solo quale parte ti ha divertito e quale
+            ti ha annoiato a morte, e sono informazioni che nessun articolo di
+            orientamento ti può dare.
+            <strong>Due.</strong> Leggi un post-mortem pubblico di un incidente
+            (Cloudflare e GitHub li pubblicano, e sono avvincenti come gialli): se
+            ti accende, l'affidabilità è probabilmente casa tua; se ti annoia,
+            hai appena escluso un ramo intero.
+            <strong>Tre.</strong> Prendi un bug vero in un progetto open source e
+            portalo fino alla fine, revisione compresa. È l'unico modo di provare
+            com'è lavorare dentro il codice di qualcun altro, che è il 90% del
+            lavoro vero.
+          </p>
+        </aside>
+
+        <p>
+          E poi c'è l'esperimento grosso, che il tuo piano di studi ti regala:
+          <strong>lo stage</strong>. È di gran lunga la cosa più informativa che
+          l'università ti offre sull'argomento di questa lezione, e va scelto per
+          <em>il tipo di problema</em>, non per il nome dell'azienda sul
+          biglietto da visita. Sei mesi dentro un ruolo ti dicono più di cento
+          articoli, e ti dicono anche la cosa che i cento articoli non scrivono
+          mai: com'è la giornata quando sei stanco.
+        </p>
+
+        <p>
+          Anzi, la vera domanda di orientamento non è «che cosa mi piace». Tutti
+          i mestieri hanno una parte che piace, altrimenti nessuno li farebbe. La
+          domanda è
+          <strong>quale tipo di frustrazione sopporto meglio</strong>, perché è
+          quella a decidere chi dura. Al frontend tocca il pixel che non si
+          allinea su Safari e solo su Safari. Al backend la migrazione fatta di
+          notte perché di giorno non si può. All'SRE la sveglia alle tre. Al data
+          engineer il CSV con la virgola dentro un campo di testo. Al security
+          engineer il collega che chiude la sua segnalazione come «non
+          prioritaria». Scegli la frustrazione, non il divertimento: il
+          divertimento c'è dappertutto.
+        </p>
+
+        <aside class="box box--confronto">
+          <h4>
+            Compromesso
+            <span class="titolo">Specializzarsi subito o restare generalista</span>
+          </h4>
+          <div class="confronto">
+            <div class="guadagni">
+              <h5>Specializzarsi presto</h5>
+              <ul>
+                <li>
+                  Entri più facilmente: il mercato del 2026 assume specialisti,
+                  non «laureati in informatica»
+                </li>
+                <li>
+                  Diventi credibile su qualcosa in due anni invece che in sei
+                </li>
+                <li>
+                  Le competenze profonde si scambiano meglio: una nicchia ti
+                  rende cercabile
+                </li>
+              </ul>
+            </div>
+            <div class="perdi">
+              <h5>Restare largo</h5>
+              <ul>
+                <li>
+                  Non ti giochi la scommessa su un campo che potrebbe contrarsi
+                  (chiedi ai QA)
+                </li>
+                <li>
+                  Capisci il sistema intero, che è il requisito per l'architettura
+                  e per fondare qualcosa di tuo
+                </li>
+                <li>
+                  Ti muovi lateralmente senza ricominciare, e la carriera è lunga
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            La sintesi ragionevole è la forma a <strong>T</strong>: uno profondo,
+            tutti gli altri abbastanza da parlarci. La profondità ti fa assumere,
+            l'ampiezza ti fa promuovere — e siccome la profondità serve prima,
+            l'ordine giusto è specializzarsi presto e allargarsi dopo, non il
+            contrario.
+          </p>
+        </aside>
+
+        <p>
+          Ultima cosa, ed è quella che toglie ansia alla decisione: il primo
+          ruolo non è un matrimonio. Ma non tutti gli spostamenti costano uguale,
+          e conviene sapere quali sono in discesa. Backend e data engineer si
+          scambiano quasi senza attrito, perché le fondamenta sono le stesse. Da
+          backend a platform engineering è una salita breve. Fra frontend e
+          backend si passa quasi sempre transitando per qualche anno di
+          full-stack. Verso la sicurezza si va facilmente, ma quasi sempre
+          <em>dopo</em>: quel mestiere premia chi ha già costruito. Verso il
+          machine learning si va facilmente solo con la matematica in tasca, e
+          con grande fatica senza. E l'embedded è un'isola: entrarci e uscirne
+          costa caro in entrambe le direzioni, perché le fondamenta — elettronica,
+          C, tempo reale — non si sovrappongono quasi a niente del resto.
+        </p>
+
+        <p>
+          Il che, girato dall'altra parte, è anche un consiglio su cosa fare
+          quest'anno: se sei incerto, i punti di partenza che tengono aperte più
+          porte sono il backend e i sistemi. Non perché siano più nobili, ma
+          perché stanno al centro del grafo degli spostamenti.
+        </p>
+      </main>
+
+      <!-- ================= RIEPILOGO ================= -->
+      <section class="riepilogo">
+        <h2 class="senza-numero">Da portare a casa</h2>
+        <ul>
+          <li>
+            Un ruolo nasce quando tenere due competenze profonde nella stessa
+            testa costa più che far parlare due teste: per questo si fondono
+            nelle aziende piccole e si frantumano in quelle grandi.
+          </li>
+          <li>
+            Tre assi separano i mestieri più del linguaggio: quale imprevedibile
+            fronteggi, quanto dura il ciclo di feedback, quanto costa sbagliare.
+            Il primo non cambia mai, gli altri due sì.
+          </li>
+          <li>
+            «DevOps» era una cura culturale, non un mestiere. Negli annunci
+            significa quasi sempre platform engineer o SRE: leggi le
+            responsabilità, non il titolo.
+          </li>
+          <li>
+            Una magistrale non compra un ruolo: compra il fondo teorico che dopo
+            non ti costruisci più. Conta moltissimo dove il fondo è matematico,
+            poco dove la competenza si accumula facendo.
+          </li>
+          <li>
+            Il mercato non ha carenza di programmatori, ha carenza di specialisti
+            con tre anni di esperienza: la domanda è a forma di specialista,
+            l'offerta a forma di generalista.
+          </li>
+          <li>
+            I ruoli legati a uno strumento muoiono con lo strumento; quelli
+            legati a una complessità sopravvivono e cambiano strumento. Vale
+            anche per come descrivi te stesso.
+          </li>
+          <li>
+            Non scegliere il divertimento — c'è dappertutto. Scegli quale
+            frustrazione sopporti meglio, e verificalo con lo stage.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ================= CHIUSURA ================= -->
+      <footer class="chiusura">
+        <h2 class="senza-numero">Da qui si prosegue</h2>
+        <ul>
+          <li>
+            <a href="../6-mestiere/05-il-gergo-del-mestiere.html"
+              >Il gergo del mestiere: il vocabolario che questi ruoli parlano</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >SLO ed error budget: come si mette un numero sull'affidabilità</a
+            >
+          </li>
+          <li>
+            <a href="../index.html"
+              >Il colloquio tecnico: che cosa sta davvero misurando chi te lo
+              fa</a
+            >
+          </li>
+        </ul>
+        <a class="ritorno" href="../index.html">← Tutte le lezioni</a>
+      </footer>
+    </article>
+    <script src="../assets/segno.js"></script>
+    <script src="../assets/lezione.js"></script>
+  </body>
+</html>
