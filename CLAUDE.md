@@ -78,9 +78,9 @@ Sono volutamente poche e ampie: rispondono a «di che natura è questo problema�
 **La data** è quella in cui la lezione nasce, e resta fissa anche se il lavoro su quella lezione continua nei giorni successivi: segna la pubblicazione, non l'ultima modifica. Va scritta identica nei metadati della pagina e nella riga dell'indice.
 
 **Come si scrive una lezione.** Si copia `MODELLO-LEZIONE.html`, che contiene già ogni blocco previsto con l'HTML giusto: testata, cappello, sezioni, i sei tipi di box (`box--perche`, `box--trappola`, `box--pratica`, `box--nota`, `box--storia`, `box--confronto`), `.esempio`, codice, figure, tabelle, riepilogo, chiusura.
-Nota sui percorsi: dalla cartella di un'area il CSS è `../assets/lezioni.css` e il ritorno all'indice `../index.html`.
+Nota sui percorsi: dalla cartella di un'area il CSS è `../assets/lezioni.css` e il ritorno all'indice `../index.html`, e lo stesso vale per i due `<script>` del segno di lettura che il modello porta già in fondo al `<body>`.
 
-**Automatismi da non scavalcare.** Il numero delle sezioni, delle figure e delle tabelle lo mette il CSS: nell'HTML si scrive solo il titolo. La colorazione del codice è statica, scritta a mano con `<span class="k s c n f t">` — nessuna libreria, nessun JavaScript, tutto deve funzionare offline da `file://`.
+**Automatismi da non scavalcare.** Il numero delle sezioni, delle figure e delle tabelle lo mette il CSS: nell'HTML si scrive solo il titolo. La colorazione del codice è statica, scritta a mano con `<span class="k s c n f t">`. Il solo JavaScript ammesso è quello della collana — filtri e ricerca dell'indice, segno di lettura — scritto a mano in `assets/`: nessuna libreria, nessuna richiesta di rete, e ciò che aggiunge deve poter mancare senza rompere la pagina. Tutto deve funzionare offline da `file://`.
 
 **Regole locali:** nel `<style>` in fondo al `<head>` della singola pagina. Il foglio comune si tocca solo quando la stessa regola locale è comparsa in tre lezioni diverse.
 

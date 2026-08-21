@@ -959,6 +959,52 @@ blockquote cite {
 .chiusura li {
   margin-bottom: 6px;
 }
+/* Il segno di lettura. Il blocco lo costruisce assets/lezione.js: senza
+   JavaScript non compare, e la chiusura resta quella di sempre. */
+.segno {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: var(--s2) 0 var(--s3);
+}
+.segno-bottone {
+  /* Misure fisse, non dettate dal testo: l'etichetta cambia quando premi
+     («Segna come letta» → «✓ Letta») e un bottone che si restringe sotto il
+     dito è un movimento che distrae. La larghezza tiene la più lunga delle
+     quattro etichette; l'altezza è quella del pollice, non del testo. */
+  width: 11rem;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--filo);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--testo-tenue);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.segno-bottone:hover {
+  border-color: var(--accento);
+  color: var(--accento);
+}
+.segno-bottone[aria-pressed="true"] {
+  background: var(--conferma-tenue);
+  border-color: var(--conferma);
+  color: var(--testo);
+}
+.segno-bottone:last-child[aria-pressed="true"] {
+  background: var(--attenzione-tenue);
+  border-color: var(--attenzione);
+}
+.segno-bottone:focus-visible {
+  outline: 2px solid var(--accento-tenue);
+}
+
 .ritorno {
   display: inline-block;
   margin-top: var(--s2);
@@ -992,6 +1038,12 @@ blockquote cite {
     padding: var(--s2);
     padding-left: var(--s3);
     font-size: 16.5px;
+  }
+
+  /* Affiancati non ci starebbero: meglio due bersagli larghi tutto lo
+     schermo che due mezzi bottoni. */
+  .segno-bottone {
+    width: 100%;
   }
   .schema {
     padding: var(--s2);

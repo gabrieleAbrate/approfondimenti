@@ -24,7 +24,15 @@
       </header>
 
       <div class="filtri">
-        <div class="pillole">
+        <input
+          class="ricerca"
+          id="ricerca"
+          type="search"
+          placeholder="cerca fra titoli, sommari e tag…"
+          aria-label="Cerca fra le lezioni"
+        />
+
+        <div class="pillole pillole--area">
           <button class="pillola" data-area="tutte" aria-pressed="true">
             tutte
           </button>
@@ -51,13 +59,23 @@
             mestiere
           </button>
         </div>
-        <input
-          class="ricerca"
-          id="ricerca"
-          type="search"
-          placeholder="cerca fra titoli, sommari e tag…"
-          aria-label="Cerca fra le lezioni"
-        />
+
+        <!-- Il segno di lettura: vive nel browser, quindi è per dispositivo.
+             Senza JavaScript queste pillole restano inerti come le altre. -->
+        <div class="pillole pillole--stato">
+          <button class="pillola" data-stato="tutte" aria-pressed="true">
+            tutte
+          </button>
+          <button class="pillola" data-stato="da-leggere" aria-pressed="false">
+            da leggere
+          </button>
+          <button class="pillola" data-stato="letta" aria-pressed="false">
+            lette
+          </button>
+          <button class="pillola" data-stato="rileggere" aria-pressed="false">
+            da rileggere
+          </button>
+        </div>
       </div>
 
       <!-- ======================= ELENCO =======================
@@ -289,10 +307,17 @@
       </div>
 
       <footer class="piede">
-        Approfondimenti · <a href="MODELLO-LEZIONE.html">modello di lezione</a>
+        <!-- Un solo elemento, o il gap del flex spezzerebbe il «·». -->
+        <span
+          >Approfondimenti ·
+          <a href="MODELLO-LEZIONE.html">modello di lezione</a></span
+        >
+        <!-- Lo mostra il JavaScript: senza, non c'è niente da azzerare. -->
+        <button class="azzera" type="button" hidden>azzera i segni</button>
       </footer>
     </div>
 
+    <script src="assets/segno.js"></script>
     <script src="assets/index.js"></script>
   </body>
 </html>

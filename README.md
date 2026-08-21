@@ -2,11 +2,13 @@
 
 Il divario fra come un concetto viene insegnato all'università e come lo si usa per lavorare. Una lezione per volta.
 
-Sono pagine HTML statiche, pensate per una lettura di un quarto d'ora: niente framework, niente JavaScript nelle lezioni, niente richieste di rete. Funzionano aprendo il file con un doppio clic, anche senza connessione.
+Sono pagine HTML statiche, pensate per una lettura di un quarto d'ora: niente framework, niente richieste di rete. Funzionano aprendo il file con un doppio clic, anche senza connessione. Il poco JavaScript che c'è — filtri, ricerca, segno di lettura — è scritto a mano, senza librerie, e serve solo ad aggiungere: senza, le pagine restano leggibili e complete.
 
 ## Come si legge
 
 Apri `index.html` — è l'indice della collana, raggruppato per area, con filtri e ricerca. Le lezioni sono nelle sei cartelle numerate: `1-fondamenti`, `2-linguaggi`, `3-ingegneria`, `4-sistemi`, `5-dati-sicurezza`, `6-mestiere`.
+
+Ogni lezione si può segnare come **letta** o **da rileggere**, dai bottoni in fondo alla pagina o dalla spunta sulla riga dell'indice; le pillole in cima filtrano anche per stato. Il segno vive nel browser che stai usando, quindi telefono e computer tengono liste separate: senza un server non c'è dove metterlo in comune. «Azzera i segni», in fondo all'indice, dimentica tutto.
 
 ## Com'è fatto
 

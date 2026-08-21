@@ -95,10 +95,27 @@ body {
   color: var(--fondo);
 }
 
+/* Il numero accanto all'etichetta di stato, scritto dal JavaScript. Va letto
+   come una nota a margine: più tenue del nome, e a cifre di larghezza fissa
+   così la pillola non sussulta quando il conteggio passa da 9 a 10. */
+.pillola-n {
+  margin-left: 6px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Il gruppo del segno si stacca da quello delle aree: sono due domande
+   diverse — «di che parla» e «a che punto sono». */
+.pillole--stato {
+  padding-left: var(--s2);
+  border-left: 1px solid var(--filo);
+}
+
+/* Riga tutta sua, sopra le pillole: la ricerca è la domanda che si fa più
+   spesso, e in mezzo ai filtri sembrava capitata lì per caso. */
 .ricerca {
-  flex: 1 1 200px;
-  min-width: 180px;
-  padding: 6px 12px;
+  flex: 1 1 100%;
+  padding: 8px 14px;
   border: 1px solid var(--filo);
   border-radius: 999px;
   background: var(--fondo);
@@ -151,12 +168,26 @@ body {
   padding: 0;
 }
 
+/* La riga e la sua spunta stanno affiancate: la spunta è fuori dal link,
+   perché un bottone dentro un <a> è HTML non valido. */
 .lezione {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   margin: 0;
   border-bottom: 1px solid var(--filo);
 }
 .lezione:first-child {
   border-top: 1px solid var(--filo);
+}
+/* Un `display` dichiarato qui batterebbe l'[hidden] del browser, e le righe
+   filtrate resterebbero visibili: va ridetto a mano. */
+.lezione[hidden] {
+  display: none;
+}
+/* L'evidenziazione sta sul <li>, così arriva fino in fondo alla spunta. */
+.lezione:hover {
+  background: var(--fondo-2);
 }
 
 .riga {
@@ -168,10 +199,12 @@ body {
   border: 0;
   color: inherit;
   text-decoration: none;
-  transition: background-color 0.12s;
 }
+/* Il fondo dell'hover lo mette il <li>, così copre anche la spunta. Qui va
+   spento quello che il foglio comune dà a ogni link, altrimenti la riga si
+   spacca in due: azzurrino sul titolo, grigio sotto il bottone. */
 .riga:hover {
-  background: var(--fondo-2);
+  background: transparent;
   border: 0;
 }
 .riga:hover .titolo {
@@ -225,6 +258,110 @@ body {
   white-space: nowrap;
 }
 
+/* --- Il segno di lettura -------------------------------------------------- */
+/* La spunta la costruisce il JavaScript: senza, di questo blocco non compare
+   niente e l'elenco resta quello di sempre. */
+
+.spunta {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  /* Il cerchio è disegnato dallo pseudo-elemento, così l'area toccabile
+     resta larga quanto il pollice chiede e il segno resta piccolo. */
+  display: grid;
+  place-items: center;
+}
+.spunta::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--filo);
+  border-radius: 999px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.spunta:hover::before {
+  border-color: var(--accento);
+}
+.spunta:focus-visible {
+  outline: 2px solid var(--accento-tenue);
+  border-radius: 6px;
+}
+
+/* Letta: cerchio pieno con la spunta dentro, disegnata col bordo. */
+.lezione[data-stato="letta"] .spunta::before {
+  border-color: var(--conferma);
+  background: var(--conferma);
+}
+/* Il baffo è due lati di un rettangolo ruotati: niente immagini, niente SVG.
+   Va centrato a mano — un elemento assoluto non obbedisce a place-items. */
+.lezione[data-stato="letta"] .spunta::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 5px;
+  border: 2px solid var(--fondo);
+  border-top: 0;
+  border-right: 0;
+  transform: translate(-50%, -70%) rotate(-45deg);
+}
+
+/* Da rileggere: cerchio cavo in colore d'attenzione, con un punto al centro. */
+.lezione[data-stato="rileggere"] .spunta::before {
+  border-color: var(--attenzione);
+  background: var(--attenzione-tenue);
+}
+.lezione[data-stato="rileggere"] .spunta::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--attenzione);
+  transform: translate(-50%, -50%);
+}
+
+/* Una lezione letta arretra di un passo, senza sparire: si continua a
+   rileggerne il titolo, ma l'occhio va prima su quelle che restano. */
+.lezione[data-stato="letta"] .titolo {
+  color: var(--testo-tenue);
+  font-weight: 500;
+}
+.lezione[data-stato="letta"] .sommario,
+.lezione[data-stato="letta"] .tag-lista {
+  opacity: 0.72;
+}
+
+/* Da rileggere: un filo di colore sul fianco, visibile anche di sfuggita. */
+.lezione[data-stato="rileggere"] {
+  box-shadow: inset 3px 0 0 var(--attenzione);
+}
+
+.azzera {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--testo-tenue);
+  font-family: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.azzera:hover {
+  color: var(--accento);
+}
+
 /* --- Stati vuoti --------------------------------------------------------- */
 
 .vuoto {
@@ -257,6 +394,10 @@ body {
 /* --- Piede --------------------------------------------------------------- */
 
 .piede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
   margin-top: var(--s6);
   padding-top: var(--s3);
   border-top: 1px solid var(--filo);
@@ -291,5 +432,24 @@ body {
     grid-row: auto;
     margin-top: 6px;
     font-size: 12px;
+  }
+
+  /* Il gruppo del segno va a capo per conto suo: a 375px i due gruppi
+     affiancati si spezzerebbero a metà. */
+  .pillole--stato {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--filo);
+    padding-top: var(--s2);
+    width: 100%;
+  }
+
+  /* La spunta resta in cima alla riga invece di centrarsi: su una riga alta
+     tre righe di sommario, il pollice la cerca dove comincia il titolo. */
+  .lezione {
+    align-items: start;
+  }
+  .spunta {
+    margin-top: 4px;
   }
 }
